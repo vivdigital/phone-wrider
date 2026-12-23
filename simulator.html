@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone Wrider</title>
+<link rel="stylesheet" href="simulator.css">
+</head>
+<body>
+<header id="toolbar">
+  <div class="brand"><span class="scanner" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Phone Wrider</div>
+  <form id="url-form">
+    <input id="url" type="text" placeholder="https://example.com" spellcheck="false" autocomplete="off">
+    <button type="submit" title="Load">Go</button>
+    <button type="button" id="reload" title="Reload all devices">↻</button>
+  </form>
+  <label class="ctl">Device
+    <select id="device-picker"></select>
+  </label>
+  <button id="add-pane" title="Add another device side by side">+ Device</button>
+  <button id="rotate" title="Rotate active device">⟳ Rotate</button>
+  <label class="ctl">Zoom
+    <select id="zoom">
+      <option value="fit" selected>Fit</option>
+      <option value="0.5">50%</option>
+      <option value="0.75">75%</option>
+      <option value="1">100%</option>
+    </select>
+  </label>
+  <label class="ctl check"><input type="checkbox" id="frame-toggle" checked> Frame</label>
+  <div class="spacer"></div>
+  <button id="screenshot" title="Transparent PNG of the active device">📸 PNG</button>
+  <label class="ctl">Record
+    <select id="record-format">
+      <option value="webm">WebM</option>
+      <option value="mp4">MP4</option>
+      <option value="gif">GIF</option>
+    </select>
+  </label>
+  <button id="record" title="Record the active device">● Rec</button>
+  <button id="custom-device" title="Create a custom device size">Custom…</button>
+</header>
+
+<main id="stage"></main>
+
+<dialog id="custom-dialog">
+  <form method="dialog" id="custom-form">
+    <h2>Custom device</h2>
+    <label>Name <input name="name" required placeholder="My device"></label>
+    <label>Width (CSS px) <input name="w" type="number" min="100" max="4000" required value="390"></label>
+    <label>Height (CSS px) <input name="h" type="number" min="100" max="4000" required value="844"></label>
+    <label>Pixel ratio <input name="dpr" type="number" min="1" max="4" step="0.125" value="3"></label>
+    <label>User agent (optional) <input name="ua" placeholder="Leave blank for desktop UA"></label>
+    <menu>
+      <button value="cancel" formnovalidate>Cancel</button>
+      <button value="save" id="custom-save">Save device</button>
+    </menu>
+  </form>
+</dialog>
+
+<div id="toast" role="status"></div>
+<script src="devices.js"></script>
+<script src="gif.js"></script>
+<script src="simulator.js"></script>
+</body>
+</html>
