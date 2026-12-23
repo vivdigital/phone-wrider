@@ -1,0 +1,1 @@
+{"description":"Preview any site on current phones, tablets and watches — every device and format free","name":"phone-wrider","private":true,"scripts":{"icons":"python3 tools/make_icons.py","pack":"python3 tools/pack.py","test":"node --test tests/*.test.js","validate":"python3 tools/validate_extension.py"},"version":"0.1.0"}
