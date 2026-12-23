@@ -7,54 +7,77 @@
 </head>
 <body>
 <header id="toolbar">
-  <div class="brand"><span class="scanner" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Phone Wrider</div>
-  <form id="url-form">
-    <input id="url" type="text" placeholder="https://example.com" spellcheck="false" autocomplete="off">
-    <button type="submit" title="Load">Go</button>
-    <button type="button" id="reload" title="Reload all devices">↻</button>
-  </form>
-  <label class="ctl">Device
-    <select id="device-picker"></select>
-  </label>
-  <button id="add-pane" title="Add another device side by side">+ Device</button>
-  <button id="rotate" title="Rotate active device">⟳ Rotate</button>
-  <label class="ctl">Zoom
-    <select id="zoom">
-      <option value="fit" selected>Fit</option>
-      <option value="0.5">50%</option>
-      <option value="0.75">75%</option>
-      <option value="1">100%</option>
-    </select>
-  </label>
-  <label class="ctl check"><input type="checkbox" id="frame-toggle" checked> Frame</label>
-  <div class="spacer"></div>
-  <button id="screenshot" title="Transparent PNG of the active device">📸 PNG</button>
-  <label class="ctl">Record
-    <select id="record-format">
-      <option value="webm">WebM</option>
-      <option value="mp4">MP4</option>
-      <option value="gif">GIF</option>
-    </select>
-  </label>
-  <button id="record" title="Record the active device">● Rec</button>
-  <button id="custom-device" title="Create a custom device size">Custom…</button>
+  <div class="toolbar-group toolbar-nav">
+    <div class="brand"><span class="scanner" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Phone Wrider</div>
+    <form id="url-form">
+      <button type="button" id="nav-back" title="Back in active device" aria-label="Back">←</button>
+      <button type="button" id="nav-forward" title="Forward in active device" aria-label="Forward">→</button>
+      <button type="button" id="reload" title="Reload all devices" aria-label="Reload">↻</button>
+      <input id="url" type="text" placeholder="https://example.com" spellcheck="false" autocomplete="off" aria-label="URL">
+      <button type="submit" title="Load">Go</button>
+    </form>
+  </div>
+  <div class="toolbar-group toolbar-devices">
+    <label class="ctl">Device
+      <select id="device-picker"></select>
+    </label>
+    <button id="add-pane" title="Add another device side by side">+ Device</button>
+    <button id="rotate" title="Rotate active device">⟳ Rotate</button>
+    <label class="ctl">Zoom
+      <select id="zoom">
+        <option value="fit" selected>Fit</option>
+        <option value="0.5">50%</option>
+        <option value="0.75">75%</option>
+        <option value="1">100%</option>
+      </select>
+    </label>
+    <label class="ctl check"><input type="checkbox" id="frame-toggle" checked> Frame</label>
+  </div>
+  <div class="toolbar-group toolbar-export">
+    <button id="screenshot" title="Transparent PNG of the active device">📸 PNG</button>
+    <div class="record-group">
+      <label class="ctl">Record
+        <select id="record-format">
+          <option value="webm">WebM</option>
+          <option value="mp4">MP4</option>
+          <option value="gif">GIF</option>
+        </select>
+      </label>
+      <button id="record" title="Record the active device">● Rec</button>
+    </div>
+    <button id="custom-device" title="Create or manage custom device sizes">Custom…</button>
+  </div>
 </header>
 
 <main id="stage"></main>
 
 <dialog id="custom-dialog">
   <form method="dialog" id="custom-form">
-    <h2>Custom device</h2>
+    <h2>Custom devices</h2>
     <label>Name <input name="name" required placeholder="My device"></label>
-    <label>Width (CSS px) <input name="w" type="number" min="100" max="4000" required value="390"></label>
-    <label>Height (CSS px) <input name="h" type="number" min="100" max="4000" required value="844"></label>
+    <label>Type
+      <select name="type">
+        <option value="phone" selected>Phone</option>
+        <option value="tablet">Tablet</option>
+        <option value="watch">Watch</option>
+        <option value="desktop">Desktop</option>
+      </select>
+    </label>
+    <div class="dialog-row">
+      <label>Width (CSS px) <input name="w" type="number" min="100" max="4000" required value="390"></label>
+      <label>Height (CSS px) <input name="h" type="number" min="100" max="4000" required value="844"></label>
+    </div>
     <label>Pixel ratio <input name="dpr" type="number" min="1" max="4" step="0.125" value="3"></label>
     <label>User agent (optional) <input name="ua" placeholder="Leave blank for desktop UA"></label>
     <menu>
-      <button value="cancel" formnovalidate>Cancel</button>
+      <button value="cancel" formnovalidate>Close</button>
       <button value="save" id="custom-save">Save device</button>
     </menu>
   </form>
+  <section id="custom-saved" hidden>
+    <h3>Saved custom devices</h3>
+    <ul id="custom-list"></ul>
+  </section>
 </dialog>
 
 <div id="toast" role="status"></div>

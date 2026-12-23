@@ -7,6 +7,44 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
+### Added
+
+- Committed generated extension icons (`icons/icon{16,32,48,128}.png`) and GitHub
+  Actions CI + tag-based release workflow.
+- Per-pane device emulation so side-by-side devices (e.g. iPhone beside Desktop
+  1920) each receive their own `navigator`, `screen`, `devicePixelRatio`,
+  `maxTouchPoints`, and `userAgentData` overrides.
+- Client Hints spoofing (`Sec-CH-UA-Platform`, `Sec-CH-UA-Mobile`,
+  `navigator.userAgentData`, `navigator.platform`).
+- Back, Forward, and active-pane URL bar sync controls, plus `:focus-visible`
+  keyboard focus styles.
+- Device type selection (`phone`, `tablet`, `watch`, `desktop`) and delete
+  support for custom devices.
+- Privacy policy link and expanded "Honest limits" documentation in README.
+
+### Changed
+
+- Updated simulator UI to the Wrider **Obsidian** dark palette (`#121212` /
+  `#1a1a1a` / `#1f1f1f` / `#f5f5f5`) with KITT red accent and cleaner
+  toolbar wrapping at narrow widths.
+- Refreshed iPadOS (macOS-style Safari) and Android (Chrome 145) user agents.
+- Drag-to-scroll now scrolls the nearest scrollable container under the pointer
+  before falling back to `window`, and skips interactive form inputs.
+- Last-used device is saved only when changed instead of polling every 5 seconds.
+
+### Fixed
+
+- Per-tab bounded `declarativeNetRequest` rule IDs so multiple simulator tabs
+  never overwrite or delete each other's UA or framing rules.
+- Awaited config registration before initial `iframe.src` load so the first
+  request in a fresh simulator tab sends the emulated mobile UA.
+- Persisted simulator tab state in `chrome.storage.session` to survive MV3
+  service-worker idle termination, with stale rule cleanup on startup.
+- Screenshots now clip corners using each device type's actual bezel radius
+  (44 phone, 26 tablet, 34 watch, 10 desktop) instead of always using 44.
+
 ## [0.1.0] - 2026-12-23
 
 ### Added
