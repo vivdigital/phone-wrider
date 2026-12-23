@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install icon tooling
+        run: pip install Pillow
+      - name: Confirm icon generator still runs
+        run: python3 tools/make_icons.py && git checkout -- icons
+      - name: Unit tests
+        run: |
+          npm test 2>&1 | tee test-output.txt
+          if grep -Eq '^(ℹ|#) skipped [1-9]' test-output.txt; then
+            echo "::error::Some tests were skipped"
+            exit 1
+          fi
+          grep -E '^(ℹ|#) (tests|pass|fail|skipped) ' test-output.txt
+      - name: Validate manifest and icons
+        run: python3 tools/validate_extension.py
+      - name: Build zip
+        run: python3 tools/pack.py
+      - name: Verify zip contents
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          needed = {
+              "manifest.json", "background.js", "content.js", "override.js",
+              "devices.js", "gif.js", "simulator.html", "simulator.js", "simulator.css",
+              "icons/icon16.png", "icons/icon32.png", "icons/icon48.png", "icons/icon128.png",
+          }
+          with zipfile.ZipFile("phone-wrider.zip") as zf:
+              names = set(zf.namelist())
+          missing = needed - names
+          if missing:
+              raise SystemExit(f"zip missing {sorted(missing)}")
+          print("zip contains", len(names), "files")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phone-wrider
+          path: phone-wrider.zip
+
+  release:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify tag matches manifest version
+        run: |
+          tag_version="${GITHUB_REF_NAME#v}"
+          manifest_version="$(python3 -c 'import json; print(json.load(open("manifest.json"))["version"])')"
+          if [ "$tag_version" != "$manifest_version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match manifest.json version $manifest_version"
+            exit 1
+          fi
+          echo "Tag $GITHUB_REF_NAME matches manifest.json version $manifest_version"
+      - uses: actions/download-artifact@v4
+        with:
+          name: phone-wrider
+          path: dist
+      - name: Verify downloaded zip
+        run: |
+          test -f dist/phone-wrider.zip
+          python3 -c 'import json, zipfile; print("zip manifest version", json.loads(zipfile.ZipFile("dist/phone-wrider.zip").read("manifest.json"))["version"])'
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$GITHUB_REF_NAME" dist/phone-wrider.zip --generate-notes --verify-tag

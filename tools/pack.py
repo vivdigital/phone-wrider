@@ -9,6 +9,7 @@ INCLUDE = [
     "manifest.json",
     "background.js",
     "content.js",
+    "override.js",
     "devices.js",
     "gif.js",
     "simulator.html",

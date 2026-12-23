@@ -4,14 +4,21 @@
 const $ = (s) => document.querySelector(s);
 const stage = $("#stage");
 const BEZEL = { phone: 12, tablet: 16, watch: 10, desktop: 8 };
+const FRAME_RADIUS = { phone: 44, tablet: 26, watch: 34, desktop: 10 };
 
 let customDevices = [];
-let panes = []; // {deviceId, landscape, el, iframe, scaler, deviceEl}
+let panes = []; // {paneId, deviceId, landscape, el, iframe, scaler, deviceEl, ...}
 let activePane = 0;
 let currentUrl = "";
+let lastSavedDevice = "";
+let paneSeq = 0;
 
 const allDevices = () => [...PW_DEVICES, ...customDevices];
 const deviceById = (id) => allDevices().find((d) => d.id === id) || PW_DEVICES[0];
+
+function frameRadiusForType(type) {
+  return FRAME_RADIUS[type] ?? 44;
+}
 
 function toast(msg) {
   const t = $("#toast");
@@ -26,6 +33,12 @@ function normalizeUrl(raw) {
   if (!url) return "";
   if (!/^https?:\/\//i.test(url)) url = "https://" + url;
   try { return new URL(url).href; } catch { return ""; }
+}
+
+function saveLastDevice(deviceId) {
+  if (!deviceId || deviceId === lastSavedDevice) return;
+  lastSavedDevice = deviceId;
+  chrome.storage.local.set({ pwLastDevice: deviceId }).catch(() => {});
 }
 
 function buildPicker() {
@@ -50,9 +63,92 @@ function buildPicker() {
   }
 }
 
+function renderCustomList() {
+  const section = $("#custom-saved");
+  const list = $("#custom-list");
+  list.innerHTML = "";
+  section.hidden = customDevices.length === 0;
+  for (const d of customDevices) {
+    const li = document.createElement("li");
+    const info = document.createElement("span");
+    info.className = "custom-info";
+    info.textContent = d.name;
+    const meta = document.createElement("span");
+    meta.className = "custom-meta";
+    meta.textContent = `${d.type} · ${d.w}×${d.h} @${d.dpr}x`;
+    info.appendChild(meta);
+    const del = document.createElement("button");
+    del.type = "button";
+    del.textContent = "Delete";
+    del.addEventListener("click", () => deleteCustomDevice(d.id));
+    li.appendChild(info);
+    li.appendChild(del);
+    list.appendChild(li);
+  }
+}
+
+async function deleteCustomDevice(id) {
+  const idx = customDevices.findIndex((d) => d.id === id);
+  if (idx === -1) return;
+  const [removed] = customDevices.splice(idx, 1);
+  await chrome.storage.local.set({ pwCustomDevices: customDevices });
+  buildPicker();
+  renderCustomList();
+  let changed = false;
+  for (const p of panes) {
+    if (p.deviceId === id) {
+      p.deviceId = "iphone-17-pro";
+      changed = true;
+    }
+  }
+  renderAll();
+  await sendConfig();
+  if (changed) {
+    for (const p of panes) {
+      replacePaneIframe(p);
+      if (currentUrl) p.iframe.src = currentUrl;
+    }
+  }
+  toast(`Deleted "${removed.name}".`);
+}
+
 function paneDims(pane) {
   const d = deviceById(pane.deviceId);
   return pane.landscape ? { w: d.h, h: d.w } : { w: d.w, h: d.h };
+}
+
+function encodePaneName(pane) {
+  return "pw:" + JSON.stringify(paneConfig(pane));
+}
+
+function replacePaneIframe(pane) {
+  const fresh = document.createElement("iframe");
+  fresh.name = encodePaneName(pane);
+  fresh.sandbox = "allow-scripts allow-same-origin allow-forms allow-popups allow-modals";
+  fresh.style.width = pane.iframe.style.width;
+  fresh.style.height = pane.iframe.style.height;
+  pane.iframe.replaceWith(fresh);
+  pane.iframe = fresh;
+}
+
+function paneConfig(pane) {
+  const d = deviceById(pane.deviceId);
+  const { w, h } = paneDims(pane);
+  const meta = pwDeviceMeta(d);
+  return {
+    paneId: pane.paneId,
+    name: d.name,
+    type: d.type,
+    brand: d.brand,
+    ua: d.ua || "",
+    dpr: d.dpr,
+    w,
+    h,
+    platform: meta.platform,
+    chPlatform: meta.chPlatform,
+    mobile: meta.mobile,
+    touch: meta.touch
+  };
 }
 
 function renderPane(pane) {
@@ -89,22 +185,33 @@ function renderAll() {
     renderPane(pane);
   });
   const active = panes[activePane];
-  if (active) $("#device-picker").value = active.deviceId;
+  if (active) {
+    $("#device-picker").value = active.deviceId;
+    saveLastDevice(active.deviceId);
+  }
 }
 
-function sendConfig() {
+async function sendConfig() {
   const pane = panes[activePane];
   if (!pane) return;
-  const d = deviceById(pane.deviceId);
-  const { w, h } = paneDims(pane);
-  chrome.runtime.sendMessage({
-    type: "pw-config",
-    cfg: { ua: d.ua || "", dpr: d.dpr, w, h }
-  }).catch(() => {});
+  const all = panes.map(paneConfig);
+  const active = all[activePane] || all[0];
+  try {
+    await chrome.runtime.sendMessage({
+      type: "pw-config",
+      cfg: {
+        activePaneId: pane.paneId,
+        active,
+        panes: all
+      }
+    });
+  } catch (e) { /* background unavailable */ }
 }
 
-function addPane(deviceId) {
-  if (panes.length >= 4) { toast("Four devices side by side is the max."); return; }
+async function addPane(deviceId, opts = {}) {
+  if (panes.length >= 4) { toast("Four devices side by side is the max."); return null; }
+  const paneId = "pw-pane-" + (++paneSeq);
+  const initName = encodePaneName({ paneId, deviceId, landscape: false });
   const el = document.createElement("section");
   el.className = "pane";
   el.innerHTML = `
@@ -120,9 +227,13 @@ function addPane(deviceId) {
         <div class="notch"></div><div class="home-bar"></div>
       </div></div>
     </div>`;
+  el.querySelector("iframe").name = initName;
   stage.appendChild(el);
   const pane = {
-    deviceId, landscape: false, el,
+    paneId,
+    deviceId,
+    landscape: false,
+    el,
     iframe: el.querySelector("iframe"),
     scaler: el.querySelector(".device-scaler"),
     deviceEl: el.querySelector(".device"),
@@ -131,12 +242,23 @@ function addPane(deviceId) {
     homeEl: el.querySelector(".home-bar"),
     nameEl: el.querySelector(".name"),
     metaEl: el.querySelector(".meta"),
-    scale: 1, bezel: 12
+    scale: 1,
+    bezel: 12
   };
   const index = () => panes.indexOf(pane);
-  el.addEventListener("pointerdown", () => { activePane = index(); renderAll(); sendConfig(); });
+  el.addEventListener("pointerdown", () => {
+    const idx = index();
+    if (idx !== -1 && idx !== activePane) {
+      activePane = idx;
+      renderAll();
+      sendConfig();
+    }
+  });
   el.querySelector(".pane-rotate").addEventListener("click", () => {
-    pane.landscape = !pane.landscape; activePane = index(); renderAll(); sendConfig();
+    pane.landscape = !pane.landscape;
+    activePane = index();
+    renderAll();
+    sendConfig();
   });
   el.querySelector(".pane-shot").addEventListener("click", () => screenshot(pane));
   el.querySelector(".pane-close").addEventListener("click", () => {
@@ -144,20 +266,25 @@ function addPane(deviceId) {
     panes.splice(index(), 1);
     el.remove();
     activePane = Math.max(0, Math.min(activePane, panes.length - 1));
-    renderAll(); sendConfig();
+    renderAll();
+    sendConfig();
   });
   panes.push(pane);
-  if (currentUrl) pane.iframe.src = currentUrl;
+  if (opts.activate) activePane = panes.length - 1;
   renderAll();
+  if (currentUrl && !opts.deferLoad) {
+    await sendConfig();
+    pane.iframe.src = currentUrl;
+  }
   return pane;
 }
 
-function loadUrl(raw) {
+async function loadUrl(raw) {
   const url = normalizeUrl(raw);
   if (!url) { toast("Enter a valid URL."); return; }
   currentUrl = url;
   $("#url").value = url;
-  sendConfig();
+  await sendConfig();
   for (const pane of panes) pane.iframe.src = url;
   history.replaceState(null, "", `?url=${encodeURIComponent(url)}`);
 }
@@ -173,7 +300,7 @@ function download(blob, filename) {
 const stamp = () => new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 
 // Crop the visible tab capture to a pane's device frame, with transparent
-// corners outside the rounded frame.
+// corners matching the device type's bezel radius.
 async function capturePaneCanvas(pane) {
   const res = await chrome.runtime.sendMessage({ type: "pw-capture" });
   if (!res || !res.ok) throw new Error(res?.error || "capture failed");
@@ -185,7 +312,8 @@ async function capturePaneCanvas(pane) {
   canvas.width = Math.round(rect.width * ratio);
   canvas.height = Math.round(rect.height * ratio);
   const ctx = canvas.getContext("2d");
-  const radius = ($("#frame-toggle").checked ? 44 : 0) * pane.scale * ratio;
+  const d = deviceById(pane.deviceId);
+  const radius = ($("#frame-toggle").checked ? frameRadiusForType(d.type) : 0) * pane.scale * ratio;
   ctx.beginPath();
   ctx.roundRect(0, 0, canvas.width, canvas.height, radius);
   ctx.clip();
@@ -301,21 +429,30 @@ async function stopRecording() {
 // ---------- wiring ----------
 $("#url-form").addEventListener("submit", (e) => { e.preventDefault(); loadUrl($("#url").value); });
 $("#reload").addEventListener("click", () => { if (currentUrl) loadUrl(currentUrl); });
-$("#device-picker").addEventListener("change", (e) => {
+$("#nav-back").addEventListener("click", () => {
+  const pane = panes[activePane];
+  if (pane) chrome.runtime.sendMessage({ type: "pw-history", paneId: pane.paneId, dir: "back" }).catch(() => {});
+});
+$("#nav-forward").addEventListener("click", () => {
+  const pane = panes[activePane];
+  if (pane) chrome.runtime.sendMessage({ type: "pw-history", paneId: pane.paneId, dir: "forward" }).catch(() => {});
+});
+$("#device-picker").addEventListener("change", async (e) => {
   panes[activePane].deviceId = e.target.value;
-  renderAll(); sendConfig();
+  renderAll();
+  await sendConfig();
+  replacePaneIframe(panes[activePane]);
   if (currentUrl) panes[activePane].iframe.src = currentUrl; // re-request with new UA
 });
-$("#add-pane").addEventListener("click", () => {
+$("#add-pane").addEventListener("click", async () => {
   const current = panes[activePane].deviceId;
   const next = PW_DEVICES.find((d) => d.id !== current && !panes.some((p) => p.deviceId === d.id));
-  addPane(next ? next.id : current);
-  activePane = panes.length - 1;
-  renderAll(); sendConfig();
+  await addPane(next ? next.id : current, { activate: true });
 });
 $("#rotate").addEventListener("click", () => {
   panes[activePane].landscape = !panes[activePane].landscape;
-  renderAll(); sendConfig();
+  renderAll();
+  sendConfig();
 });
 $("#zoom").addEventListener("change", renderAll);
 $("#frame-toggle").addEventListener("change", renderAll);
@@ -323,38 +460,62 @@ $("#screenshot").addEventListener("click", () => screenshot(panes[activePane]));
 $("#record").addEventListener("click", () => recording ? stopRecording() : startRecording());
 window.addEventListener("resize", renderAll);
 
+// Sync URL bar when the active device frame navigates to a new URL.
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg && msg.type === "pw-navigated" && msg.url) {
+    const active = panes[activePane];
+    if (active && (!msg.paneId || msg.paneId === active.paneId)) {
+      currentUrl = msg.url;
+      $("#url").value = msg.url;
+      history.replaceState(null, "", `?url=${encodeURIComponent(msg.url)}`);
+    }
+  }
+});
+
 const dialog = $("#custom-dialog");
-$("#custom-device").addEventListener("click", () => dialog.showModal());
+$("#custom-device").addEventListener("click", () => {
+  renderCustomList();
+  dialog.showModal();
+});
 $("#custom-form").addEventListener("submit", async (e) => {
   if (e.submitter?.value !== "save") return;
   const data = new FormData(e.target);
+  const type = ["phone", "tablet", "watch", "desktop"].includes(String(data.get("type")))
+    ? String(data.get("type"))
+    : "phone";
   const device = {
     id: "custom-" + Date.now(),
     name: String(data.get("name")).trim(),
-    brand: "Custom", type: "phone", year: new Date().getFullYear(),
-    w: Number(data.get("w")), h: Number(data.get("h")),
+    brand: "Custom",
+    type,
+    year: new Date().getFullYear(),
+    w: Number(data.get("w")),
+    h: Number(data.get("h")),
     dpr: Number(data.get("dpr")) || 1,
-    notch: "none", ua: String(data.get("ua") || "").trim(), custom: true
+    notch: "none",
+    ua: String(data.get("ua") || "").trim(),
+    custom: true
   };
   customDevices.push(device);
   await chrome.storage.local.set({ pwCustomDevices: customDevices });
   buildPicker();
+  renderCustomList();
   panes[activePane].deviceId = device.id;
-  renderAll(); sendConfig();
+  renderAll();
+  await sendConfig();
+  replacePaneIframe(panes[activePane]);
+  if (currentUrl) panes[activePane].iframe.src = currentUrl;
   toast(`Custom device "${device.name}" saved.`);
 });
 
 (async () => {
   const stored = await chrome.storage.local.get(["pwCustomDevices", "pwLastDevice"]);
   customDevices = stored.pwCustomDevices || [];
+  lastSavedDevice = stored.pwLastDevice || "";
   buildPicker();
-  addPane(stored.pwLastDevice || "iphone-17-pro");
-  sendConfig();
+  await addPane(stored.pwLastDevice || "iphone-17-pro", { deferLoad: true });
+  await sendConfig();
   const param = new URLSearchParams(location.search).get("url");
-  if (param) loadUrl(param);
+  if (param) await loadUrl(param);
   else $("#url").focus();
-  setInterval(() => {
-    const pane = panes[activePane];
-    if (pane) chrome.storage.local.set({ pwLastDevice: pane.deviceId });
-  }, 5000);
 })();

@@ -11,16 +11,21 @@ devices and most recording formats behind a Pro plan.
 
 - **35+ current devices** — iPhone 17 line and Air, Galaxy S25 / Z Fold7 /
   Z Flip7, Pixel 10 line, iPads, Galaxy Tab, Apple Watch, desktop sizes
-- **Custom devices** — save your own viewport, pixel ratio and user agent
-- **Up to 4 devices side by side** for responsive comparison
-- Portrait/landscape rotation, fit/50/75/100% zoom, optional device frame
-  with Dynamic Island / notch / punch-hole camera
-- **Mobile user-agent spoofing** (header + `navigator`) so sites serve their
-  mobile layout; touch points, screen size and device pixel ratio emulated
-- **Drag-to-scroll** touch emulation inside the simulated page
+- **Custom devices** — save and delete your own phone, tablet, watch or desktop
+  viewports, pixel ratios and user agents
+- **Up to 4 devices side by side** with per-pane JS device emulation for
+  accurate responsive comparison
+- Portrait/landscape rotation, fit/50/75/100% zoom, Back/Forward/Reload + URL
+  bar sync, optional device frame with Dynamic Island / notch / punch-hole
+- **Mobile user-agent & Client Hints spoofing** (`User-Agent`,
+  `Sec-CH-UA-Mobile`, `Sec-CH-UA-Platform`, `navigator.userAgent`,
+  `navigator.userAgentData`, `navigator.platform`), plus touch points, screen
+  size and device pixel ratio emulation
+- **Drag-to-scroll** touch emulation on both inner scrollable containers and the
+  page window
 - Sites that block iframing (`X-Frame-Options`, CSP `frame-ancestors`) still
-  load — headers are stripped for simulator frames only
-- **Transparent PNG screenshots** of the framed device
+  load — headers are stripped strictly for simulator sub-frames
+- **Transparent PNG screenshots** with per-device rounded corners
 - **Recording in WebM, MP4 and GIF** — all formats, free
   (GIF capped at 15 seconds / 480px wide)
 
@@ -34,16 +39,40 @@ devices and most recording formats behind a Pro plan.
 
 ## Honest limits
 
-- This is a simulator, not an emulator: pages render with Chrome's engine at
-  the device's viewport. It does not run iOS/Safari or Android.
-- Recording uses Chrome's tab-share picker (choose "This tab").
-- MP4 recording depends on Chrome's MediaRecorder support; WebM always works.
-- Navigation inside one device does not sync the others (cross-origin).
+- **Simulator, not an emulator:** pages render with Chrome's engine at the
+  device's viewport. It does not run iOS/Safari or Android.
+- **Logged-in sessions (`SameSite` cookies):** simulator panes are cross-origin
+  iframes, so `SameSite=Lax` / `SameSite=Strict` login cookies do not carry over
+  from your normal tabs; authenticated pages typically appear logged out.
+- **JS frame-busters:** sites that inspect `window.top !== window.self` cannot
+  redirect the top tab (blocked by the iframe sandbox), but they can still blank
+  or refuse to render their own content inside the frame.
+- **Pointer/hover CSS media queries:** `(pointer: coarse)` and `(hover: none)`
+  remain desktop-level because Phone Wrider does not attach `chrome.debugger`.
+- **CSP header stripping scope:** Chrome MV3 `declarativeNetRequest`
+  `modifyHeaders` can only remove whole headers (it cannot edit only
+  `frame-ancestors` out of a CSP header). `Content-Security-Policy` and
+  `X-Frame-Options` are removed strictly for `sub_frame` requests inside
+  Phone Wrider simulator tabs — never on normal browser tabs.
+- **Side-by-side HTTP headers vs JS APIs:** Chrome MV3 DNR scopes request
+  headers per tab (reflecting the active pane), while JS device APIs
+  (`navigator.userAgent`, `userAgentData`, `platform`, `screen`,
+  `devicePixelRatio`, `maxTouchPoints`) are isolated per pane.
+- **Recording:** uses Chrome's tab-share picker (choose "This tab"). MP4 depends
+  on Chrome's `MediaRecorder` support; WebM always works.
+- **Navigation sync:** navigating inside one pane updates the URL bar for the
+  active pane, but does not auto-sync other panes.
+
+## Privacy
+
+Everything runs locally in your browser; Phone Wrider collects no telemetry,
+analytics, or personal data. See the full
+[Wrider Privacy Policy](https://wrider.dev/privacy/).
 
 ## Develop
 
 ```
-npm test                 # unit tests (devices, GIF encoder, packaging)
+npm test                 # unit tests (devices, background rules, GIF, packaging)
 npm run validate         # manifest/icon/file checks
 npm run pack             # build phone-wrider.zip
 npm run icons            # regenerate icons (needs Pillow)
