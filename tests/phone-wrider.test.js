@@ -122,11 +122,11 @@ describe("UI & packaging", () => {
     assert.ok(simHtml.includes('id="nav-back"') && simHtml.includes('id="nav-forward"'));
   });
 
-  it("manifest and package.json are synced at MV3 0.2.0 and all files + icons exist", () => {
+  it("manifest and package.json are synced at MV3 0.2.1 and all files + icons exist", () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"));
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
     assert.equal(manifest.manifest_version, 3);
-    assert.equal(manifest.version, "0.2.0");
+    assert.equal(manifest.version, "0.2.1");
     assert.equal(pkg.version, manifest.version);
     assert.ok([...manifest.description].length <= 132, "CWS description <= 132 chars");
     for (const rel of [
