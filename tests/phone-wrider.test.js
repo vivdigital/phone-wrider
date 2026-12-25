@@ -177,6 +177,14 @@ describe("UI & packaging", () => {
     assert.ok(js.includes("deleteCustomDevice"));
     assert.ok(html.includes('name="type"'));
     assert.ok(html.includes('id="nav-back"') && html.includes('id="nav-forward"'));
+    // Regressions verified across 0.3.0 & 1.0.0:
+    assert.ok(js.includes("(offsetX * scale)"), "deviceEl left offset is scaled to .device-scaler space");
+    assert.ok(js.includes("(offsetY * scale)"), "deviceEl top offset is scaled to .device-scaler space");
+    assert.ok(js.includes('pane.landscape && family === "iphone"'), "landscape phone extra offsets reserved");
+    assert.ok(js.includes('family === "watch"'), "watch framed screenshot keeps band silhouette unclipped");
+    assert.ok(js.includes('$("#panel-toggle").title = panelExpanded'), "panel toggle tooltip synced on init");
+    const delFn = js.slice(js.indexOf("async function deleteCustomDevice"), js.indexOf("function paneDims"));
+    assert.ok(delFn.includes("p.syncHardware()"), "deleting a custom device refreshes pane hardware");
   });
 
   it("shows one device dropdown per slot, capped at 4, active highlighted", () => {

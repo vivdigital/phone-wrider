@@ -209,6 +209,7 @@ async function deleteCustomDevice(id) {
   for (const p of panes) {
     if (p.deviceId === id) {
       p.deviceId = "iphone-17-pro";
+      p.syncHardware();
       changed = true;
     }
   }
@@ -263,21 +264,28 @@ function paneConfig(pane) {
 }
 
 // Outer (framed) size of a pane before scaling, including hardware extras.
-// Laptop bases are wider than the lid, so reserve their overhang too.
+// Laptop bases are wider than the lid, so reserve their overhang too;
+// landscape phones move side buttons to the top/bottom edges.
 function frameOuter(pane) {
   const d = deviceById(pane.deviceId);
   const { w, h } = paneDims(pane);
   const framed = $("#frame-toggle").checked;
-  if (!framed) return { w, h, geom: null, family: pwFrameFamily(d) };
+  if (!framed) return { w, h, geom: null, extra: null, family: pwFrameFamily(d), baseOverhang: 0 };
   const family = pwFrameFamily(d);
   const geom = FRAME_GEOM[family] || FRAME_GEOM.android;
+  const extra = pane.landscape && family === "iphone"
+    ? { t: 4, r: 0, b: 4, l: 0 }
+    : pane.landscape && family === "android"
+      ? { t: 4, r: 0, b: 0, l: 0 }
+      : geom.extra;
   const lidW = w + geom.pad.l + geom.pad.r;
   const baseOverhang = family === "macbook" ? lidW * 0.045
     : family === "laptop" ? lidW * 0.03 : 0;
   return {
-    w: lidW + geom.extra.l + geom.extra.r + baseOverhang * 2,
-    h: h + geom.pad.t + geom.pad.b + geom.extra.t + geom.extra.b,
+    w: lidW + extra.l + extra.r + baseOverhang * 2,
+    h: h + geom.pad.t + geom.pad.b + extra.t + extra.b,
     geom,
+    extra,
     family,
     baseOverhang
   };
@@ -289,24 +297,26 @@ function renderPane(pane) {
   const framed = $("#frame-toggle").checked;
   const outer = frameOuter(pane);
   const zoomVal = $("#zoom").value;
-  // Fit: share the stage width across panes, keep the whole framed device
-  // (plus its header) inside the stage height.
+  // Fit: share the stage width (minus horizontal padding and inter-pane gaps)
+  // across panes, and keep the whole framed device + header inside stage height.
+  const stageAvailW = Math.max(120, stage.clientWidth - 56 - Math.max(0, panes.length - 1) * 36);
   let scale = zoomVal === "fit"
     ? Math.min(1,
         (stage.clientHeight - 110) / outer.h,
-        ((stage.clientWidth - 56) / panes.length - 36) / outer.w)
+        (stageAvailW / panes.length) / outer.w)
     : parseFloat(zoomVal);
   scale = Math.max(0.08, scale);
 
   pane.scaler.style.width = outer.w * scale + "px";
   pane.scaler.style.height = outer.h * scale + "px";
   const geom = outer.geom;
-  const offsetX = framed ? geom.extra.l + outer.baseOverhang : 0;
-  const offsetY = framed ? geom.extra.t : 0;
+  const offsetX = framed ? outer.extra.l + outer.baseOverhang : 0;
+  const offsetY = framed ? outer.extra.t : 0;
   pane.deviceEl.className =
     `device ${d.type} frame-${outer.family}${pane.landscape ? " landscape" : ""}${framed ? "" : " no-frame"}`;
-  pane.deviceEl.style.left = offsetX + "px";
-  pane.deviceEl.style.top = offsetY + "px";
+  // left/top are in parent (.device-scaler) coordinates and are not scaled by transform.
+  pane.deviceEl.style.left = (offsetX * scale) + "px";
+  pane.deviceEl.style.top = (offsetY * scale) + "px";
   pane.deviceEl.style.transform = `scale(${scale})`;
   if (framed) {
     pane.deviceEl.style.padding =
@@ -485,12 +495,13 @@ async function capturePaneCanvas(pane, mode) {
   const ctx = canvas.getContext("2d");
   const d = deviceById(pane.deviceId);
   const geom = FRAME_GEOM[pwFrameFamily(d)] || FRAME_GEOM.android;
-  // Laptop/desktop captures keep their base/stand silhouette unclipped;
-  // rounded families clip to the frame (or screen) radius.
+  // Laptop/desktop/watch captures keep their base/stand/band silhouette
+  // unclipped; phone/tablet families clip to the frame (or screen) radius.
+  const family = pwFrameFamily(d);
   const radius = !framed ? 0
     : screenOnly ? geom.screenRadius * pane.scale * ratio
-    : (pwFrameFamily(d) === "macbook" || pwFrameFamily(d) === "laptop" ||
-       pwFrameFamily(d) === "desktop")
+    : (family === "macbook" || family === "laptop" ||
+       family === "desktop" || family === "watch")
       ? 0
       : Math.max(frameRadiusForType(d.type), geom.radius) * pane.scale * ratio;
   if (radius > 0) {
@@ -632,6 +643,9 @@ function setPanelExpanded(expanded, focusSection) {
 $("#panel-toggle").addEventListener("click", () => {
   setPanelExpanded(!document.body.classList.contains("panel-expanded"));
 });
+$("#panel").addEventListener("transitionend", (e) => {
+  if (e.target === $("#panel") && e.propertyName === "width") renderAll();
+});
 document.querySelectorAll(".rail-btn").forEach((btn) => {
   btn.addEventListener("click", () => setPanelExpanded(true, btn.dataset.section));
 });
@@ -726,9 +740,10 @@ $("#custom-form").addEventListener("submit", async (e) => {
   ]);
   customDevices = stored.pwCustomDevices || [];
   lastSavedDevice = stored.pwLastDevice || "";
-  document.body.classList.toggle("panel-expanded", stored.pwPanelExpanded !== false);
-  $("#panel-toggle").setAttribute("aria-expanded",
-    String(document.body.classList.contains("panel-expanded")));
+  const panelExpanded = stored.pwPanelExpanded !== false;
+  document.body.classList.toggle("panel-expanded", panelExpanded);
+  $("#panel-toggle").setAttribute("aria-expanded", String(panelExpanded));
+  $("#panel-toggle").title = panelExpanded ? "Collapse controls" : "Expand controls";
   const glow = stored.pwCanvasGlow !== false;
   document.body.classList.toggle("glow", glow);
   $("#glow-toggle").checked = glow;

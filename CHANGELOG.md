@@ -30,7 +30,7 @@ First official release. 🎄
   Custom devices can be created as type Laptop; saved devices and the
   last-selected device are unaffected.
 
-## [0.3.0] - 2026-12-24
+## [0.3.0] - 2026-12-25
 
 ### Added
 
