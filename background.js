@@ -59,6 +59,14 @@ function buildSessionRules(tabId, cfg) {
   return { removeRuleIds, addRules };
 }
 
+// History delta for a per-pane navigation request. Reload is go(0), which
+// reloads that frame's current page without touching other panes.
+function historyDeltaForDirection(dir) {
+  if (dir === "forward") return 1;
+  if (dir === "reload") return 0;
+  return -1;
+}
+
 function paneIdFromName(frameName) {
   if (!frameName || typeof frameName !== "string") return "";
   if (frameName.startsWith("pw:")) {
@@ -219,7 +227,8 @@ if (typeof chrome !== "undefined" && chrome.action) {
           sendResponse({ ok: true, dataUrl });
         } else if (msg.type === "pw-history" && sender.tab) {
           const frames = await chrome.webNavigation.getAllFrames({ tabId: sender.tab.id });
-          const dir = msg.dir === "forward" ? 1 : -1;
+          const dir = historyDeltaForDirection(msg.dir);
+          let navigated = false;
           for (const f of frames || []) {
             if (f.parentFrameId !== 0) continue;
             try {
@@ -237,10 +246,12 @@ if (typeof chrome !== "undefined" && chrome.action) {
                 },
                 args: [msg.paneId, dir]
               });
-              if (res && res[0] && res[0].result) break;
+              if (res && res[0] && res[0].result) { navigated = true; break; }
             } catch (e) { /* restricted frame */ }
           }
-          sendResponse({ ok: true });
+          sendResponse(navigated
+            ? { ok: true }
+            : { ok: false, error: "pane frame not reachable" });
         } else {
           sendResponse({ ok: false, error: "unknown message" });
         }
@@ -286,5 +297,5 @@ if (typeof chrome !== "undefined" && chrome.action) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { ruleIdsForTab, buildSessionRules, resolvePaneConfig };
+  module.exports = { ruleIdsForTab, buildSessionRules, resolvePaneConfig, historyDeltaForDirection };
 }

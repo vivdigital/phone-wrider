@@ -34,11 +34,6 @@
     <section class="panel-section" id="section-site">
       <h2>Site</h2>
       <form id="url-form">
-        <div class="nav-row">
-          <button type="button" id="nav-back" title="Back in active device" aria-label="Back">←</button>
-          <button type="button" id="nav-forward" title="Forward in active device" aria-label="Forward">→</button>
-          <button type="button" id="reload" title="Reload all devices" aria-label="Reload">↻</button>
-        </div>
         <input id="url" type="text" placeholder="https://example.com" spellcheck="false" autocomplete="off" aria-label="URL">
         <button type="submit" class="primary" title="Load">Go</button>
       </form>
@@ -54,7 +49,7 @@
 
     <section class="panel-section" id="section-view">
       <h2>View</h2>
-      <button id="rotate" title="Rotate active device">⟳ Rotate</button>
+      <button id="rotate" title="Rotate device" aria-label="Rotate device"><svg class="btn-icon rotate-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M18.5 7.5A8 8 0 0 1 20 13"/><path d="M20.2 9.8 20 13.2l-3.2-1"/></svg> Rotate</button>
       <label class="ctl stack">Zoom
         <select id="zoom">
           <option value="fit" selected>Fit</option>
