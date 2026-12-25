@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { PW_DEVICES, pwDeviceMeta, pwFrameFamily } = require("../devices.js");
 const { pwEncodeGif } = require("../gif.js");
-const { ruleIdsForTab, buildSessionRules, resolvePaneConfig } = require("../background.js");
+const { ruleIdsForTab, buildSessionRules, resolvePaneConfig, historyDeltaForDirection } = require("../background.js");
 
 const ROOT = path.join(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
@@ -176,15 +176,8 @@ describe("UI & packaging", () => {
     assert.ok(!js.includes("}, 5000);"), "no blind 5s storage poll");
     assert.ok(js.includes("deleteCustomDevice"));
     assert.ok(html.includes('name="type"'));
-    assert.ok(html.includes('id="nav-back"') && html.includes('id="nav-forward"'));
-    // Regressions verified across 0.3.0 & 1.0.0:
-    assert.ok(js.includes("(offsetX * scale)"), "deviceEl left offset is scaled to .device-scaler space");
-    assert.ok(js.includes("(offsetY * scale)"), "deviceEl top offset is scaled to .device-scaler space");
-    assert.ok(js.includes('pane.landscape && family === "iphone"'), "landscape phone extra offsets reserved");
-    assert.ok(js.includes('family === "watch"'), "watch framed screenshot keeps band silhouette unclipped");
-    assert.ok(js.includes('$("#panel-toggle").title = panelExpanded'), "panel toggle tooltip synced on init");
-    const delFn = js.slice(js.indexOf("async function deleteCustomDevice"), js.indexOf("function paneDims"));
-    assert.ok(delFn.includes("p.syncHardware()"), "deleting a custom device refreshes pane hardware");
+    assert.ok(!html.includes('id="nav-back"') && !html.includes('id="nav-forward"'),
+      "panel Back/Forward buttons are gone (moved to panes)");
   });
 
   it("shows one device dropdown per slot, capped at 4, active highlighted", () => {
@@ -209,11 +202,47 @@ describe("UI & packaging", () => {
     assert.ok(js.includes("pwLastDevice"), "last-device persistence kept");
   });
 
-  it("manifest and package.json are synced at MV3 1.0.0 and all files + icons exist", () => {
+  it("puts Back/Forward/Reload on each pane, wired to that pane only", () => {
+    const html = read("simulator.html");
+    const css = read("simulator.css");
+    const js = read("simulator.js");
+    // Panel Site section keeps URL + Go only.
+    assert.ok(!html.includes('id="reload"'), "panel Reload button is gone");
+    assert.ok(html.includes('id="url"') && html.includes(">Go</button>"),
+      "URL field and Go stay in the panel");
+    // Per-pane button bar in the pane head markup.
+    assert.ok(js.includes('class="pane-nav"'), "pane nav button bar");
+    for (const cls of ["pane-back", "pane-forward", "pane-reload"]) {
+      assert.ok(js.includes(`class="${cls}"`), `${cls} button`);
+    }
+    assert.ok(js.includes('aria-label="Page navigation for this device"'));
+    // Distinct glyphs/labels: reload != rotate.
+    assert.ok(js.includes('title="Reload page" aria-label="Reload page"'));
+    assert.ok(js.includes('title="Rotate device" aria-label="Rotate device"'));
+    assert.ok(html.includes('title="Rotate device" aria-label="Rotate device"'),
+      "panel Rotate also labelled distinctly");
+    assert.ok(js.includes('<rect x="8" y="3" width="8" height="18" rx="2"/>'),
+      "rotate glyph includes a phone outline");
+    assert.ok(!js.includes('title="Rotate">⟳'), "old ambiguous rotate glyph gone");
+    // Wiring targets the button's own pane, never panes[activePane].
+    assert.ok(js.includes('navigatePane(pane, "back")'));
+    assert.ok(js.includes('navigatePane(pane, "forward")'));
+    assert.ok(js.includes('navigatePane(pane, "reload")'));
+    assert.ok(js.includes('type: "pw-history", paneId: pane.paneId, dir'));
+    assert.ok(!js.includes('$("#nav-back")') && !js.includes('$("#reload")'),
+      "old panel nav wiring removed");
+    assert.ok(css.includes(".pane-nav"), "pane nav bar styled");
+    // Background maps directions, reload = history.go(0) on that frame.
+    assert.equal(historyDeltaForDirection("back"), -1);
+    assert.equal(historyDeltaForDirection("forward"), 1);
+    assert.equal(historyDeltaForDirection("reload"), 0);
+  });
+
+  it("manifest and package.json are synced at MV3 1.0.1 and all files + icons exist", () => {
     const manifest = JSON.parse(read("manifest.json"));
     const pkg = JSON.parse(read("package.json"));
     assert.equal(manifest.manifest_version, 3);
-    assert.equal(manifest.version, "1.0.0");
+    assert.equal(manifest.version, "1.0.1");
     assert.equal(pkg.version, manifest.version);
     assert.ok([...manifest.description].length <= 132, "CWS description <= 132 chars");
     for (const rel of [

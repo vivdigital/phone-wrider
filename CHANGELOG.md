@@ -7,6 +7,18 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-25
+
+### Changed
+
+- Back, Forward and Reload moved out of the left panel's Site section
+  into a button bar at the top of each device pane, so it is obvious
+  which device they control. Each pane's buttons navigate/reload only
+  that pane, regardless of the active slot. The URL field and Go stay
+  in the panel. Reload uses a circular-arrow glyph with a "Reload page"
+  tooltip; Rotate uses a phone-with-curved-arrow glyph with a
+  "Rotate device" tooltip, so the two no longer look alike.
+
 ## [1.0.0] - 2026-12-25
 
 First official release. 🎄
@@ -30,7 +42,7 @@ First official release. 🎄
   Custom devices can be created as type Laptop; saved devices and the
   last-selected device are unaffected.
 
-## [0.3.0] - 2026-12-25
+## [0.3.0] - 2026-12-24
 
 ### Added
 
