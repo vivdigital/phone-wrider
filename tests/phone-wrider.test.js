@@ -2,11 +2,12 @@ const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { PW_DEVICES, pwDeviceMeta } = require("../devices.js");
+const { PW_DEVICES, pwDeviceMeta, pwFrameFamily } = require("../devices.js");
 const { pwEncodeGif } = require("../gif.js");
 const { ruleIdsForTab, buildSessionRules, resolvePaneConfig } = require("../background.js");
 
 const ROOT = path.join(__dirname, "..");
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 
 describe("device library", () => {
   it("has current devices, all free, with sane viewports and modern UAs", () => {
@@ -20,7 +21,8 @@ describe("device library", () => {
       assert.ok(d.dpr >= 1 && d.dpr <= 4, `${d.id} dpr`);
       if (d.type === "phone") assert.ok(d.ua.includes("Mobile"), `${d.id} mobile UA`);
     }
-    for (const id of ["iphone-17-pro-max", "iphone-air", "galaxy-s25-ultra", "galaxy-z-fold7", "pixel-10", "ipad-pro-13"]) {
+    for (const id of ["iphone-17-pro-max", "iphone-air", "galaxy-s25-ultra",
+      "galaxy-z-fold7", "pixel-10", "ipad-pro-13", "macbook-air-13", "macbook-pro-14"]) {
       assert.ok(ids.has(id), `missing ${id}`);
     }
     const ipad = PW_DEVICES.find((d) => d.id === "ipad-pro-13");
@@ -30,20 +32,38 @@ describe("device library", () => {
   });
 
   it("derives accurate platform and client-hint metadata per device", () => {
-    const iphone = pwDeviceMeta(PW_DEVICES.find((d) => d.id === "iphone-17-pro"));
-    assert.deepEqual(iphone, { platform: "iPhone", chPlatform: "iOS", mobile: true, touch: true });
+    const meta = (id) => pwDeviceMeta(PW_DEVICES.find((d) => d.id === id));
+    assert.deepEqual(meta("iphone-17-pro"),
+      { platform: "iPhone", chPlatform: "iOS", mobile: true, touch: true });
+    assert.deepEqual(meta("ipad-pro-13"),
+      { platform: "MacIntel", chPlatform: "macOS", mobile: false, touch: true });
+    assert.deepEqual(meta("pixel-10"),
+      { platform: "Linux armv8l", chPlatform: "Android", mobile: true, touch: true });
+    assert.deepEqual(meta("galaxy-tab-s10"),
+      { platform: "Linux armv8l", chPlatform: "Android", mobile: false, touch: true });
+    assert.deepEqual(meta("desktop-fhd"),
+      { platform: "", chPlatform: "", mobile: false, touch: false });
+  });
 
-    const ipad = pwDeviceMeta(PW_DEVICES.find((d) => d.id === "ipad-pro-13"));
-    assert.deepEqual(ipad, { platform: "MacIntel", chPlatform: "macOS", mobile: false, touch: true });
-
-    const androidPhone = pwDeviceMeta(PW_DEVICES.find((d) => d.id === "pixel-10"));
-    assert.deepEqual(androidPhone, { platform: "Linux armv8l", chPlatform: "Android", mobile: true, touch: true });
-
-    const androidTab = pwDeviceMeta(PW_DEVICES.find((d) => d.id === "galaxy-tab-s10"));
-    assert.deepEqual(androidTab, { platform: "Linux armv8l", chPlatform: "Android", mobile: false, touch: true });
-
-    const desktop = pwDeviceMeta(PW_DEVICES.find((d) => d.id === "desktop-fhd"));
-    assert.deepEqual(desktop, { platform: "", chPlatform: "", mobile: false, touch: false });
+  it("maps every device to a CSS frame family", () => {
+    const fam = (id) => pwFrameFamily(PW_DEVICES.find((d) => d.id === id));
+    assert.equal(fam("iphone-17-pro"), "iphone");
+    assert.equal(fam("galaxy-s25-ultra"), "android");
+    assert.equal(fam("pixel-10"), "android");
+    assert.equal(fam("ipad-pro-11"), "tablet");
+    assert.equal(fam("galaxy-tab-s10"), "tablet");
+    assert.equal(fam("apple-watch"), "watch");
+    assert.equal(fam("macbook-air-13"), "macbook");
+    assert.equal(fam("laptop"), "laptop");
+    assert.equal(fam("desktop-fhd"), "desktop");
+    for (const d of PW_DEVICES) {
+      assert.ok(["iphone", "android", "tablet", "watch", "macbook", "laptop", "desktop"]
+        .includes(pwFrameFamily(d)), `${d.id} frame family`);
+    }
+    // Custom devices derive a family from type/brand.
+    assert.equal(pwFrameFamily({ type: "phone", brand: "Custom" }), "android");
+    assert.equal(pwFrameFamily({ type: "tablet", brand: "Custom" }), "tablet");
+    assert.equal(pwFrameFamily({ type: "desktop", brand: "Apple" }), "macbook");
   });
 });
 
@@ -55,24 +75,22 @@ describe("background per-tab DNR rules and per-pane resolution", () => {
     assert.notEqual(a.frame, b.frame);
     assert.notEqual(a.ua, a.frame);
     for (const id of [a.ua, a.frame, b.ua, b.frame]) {
-      assert.ok(Number.isInteger(id) && id >= 1 && id <= 2147483647, `rule id out of int32 range: ${id}`);
+      assert.ok(Number.isInteger(id) && id >= 1 && id <= 2147483647,
+        `rule id out of int32 range: ${id}`);
     }
   });
 
   it("scopes DNR rules strictly to tabId sub_frame and includes Client Hints headers", () => {
     const { removeRuleIds, addRules } = buildSessionRules(42, {
-      active: {
-        ua: "Mozilla/5.0 (iPhone)",
-        mobile: true,
-        chPlatform: "iOS"
-      }
+      active: { ua: "Mozilla/5.0 (iPhone)", mobile: true, chPlatform: "iOS" }
     });
     assert.equal(removeRuleIds.length, 2);
     assert.equal(addRules.length, 2);
     const [uaRule, frameRule] = addRules;
     assert.deepEqual(uaRule.condition, { tabIds: [42], resourceTypes: ["sub_frame"] });
     assert.deepEqual(frameRule.condition, { tabIds: [42], resourceTypes: ["sub_frame"] });
-    const hdrs = Object.fromEntries(uaRule.action.requestHeaders.map((h) => [h.header, h.value]));
+    const hdrs = Object.fromEntries(
+      uaRule.action.requestHeaders.map((h) => [h.header, h.value]));
     assert.equal(hdrs["user-agent"], "Mozilla/5.0 (iPhone)");
     assert.equal(hdrs["sec-ch-ua-mobile"], "?1");
     assert.equal(hdrs["sec-ch-ua-platform"], '"iOS"');
@@ -82,7 +100,6 @@ describe("background per-tab DNR rules and per-pane resolution", () => {
     const iphonePane = { paneId: "pw-pane-1", type: "phone", ua: "iPhoneUA", dpr: 3, w: 402, h: 874, touch: true };
     const desktopPane = { paneId: "pw-pane-2", type: "desktop", ua: "", dpr: 1, w: 1920, h: 1080, touch: false };
     const cfg = { activePaneId: "pw-pane-2", active: desktopPane, panes: [iphonePane, desktopPane] };
-
     assert.equal(resolvePaneConfig(cfg, "pw-pane-1", 402, 874), iphonePane);
     assert.equal(resolvePaneConfig(cfg, "pw-pane-2", 1920, 1080), desktopPane);
     assert.equal(resolvePaneConfig(cfg, "", 402, 874), iphonePane);
@@ -103,7 +120,7 @@ describe("gif encoder", () => {
 
 describe("UI & packaging", () => {
   it("uses Obsidian dark palette with KITT red accent and focus-visible styles", () => {
-    const css = fs.readFileSync(path.join(ROOT, "simulator.css"), "utf8");
+    const css = read("simulator.css");
     assert.ok(css.includes("--bg: #121212;"), "Obsidian base #121212");
     assert.ok(css.includes("--panel: #1a1a1a;"), "Obsidian panel #1a1a1a");
     assert.ok(css.includes("--panel-2: #1f1f1f;"), "Obsidian surface #1f1f1f");
@@ -112,27 +129,57 @@ describe("UI & packaging", () => {
     assert.ok(css.includes(":focus-visible"), "keyboard focus-visible styles");
   });
 
-  it("supports per-device screenshot corner radius, custom device types, and delete", () => {
-    const simJs = fs.readFileSync(path.join(ROOT, "simulator.js"), "utf8");
-    const simHtml = fs.readFileSync(path.join(ROOT, "simulator.html"), "utf8");
-    assert.ok(simJs.includes("FRAME_RADIUS = { phone: 44, tablet: 26, watch: 34, desktop: 10 }"));
-    assert.ok(!simJs.includes("}, 5000);"), "no blind 5s storage poll");
-    assert.ok(simJs.includes("deleteCustomDevice"));
-    assert.ok(simHtml.includes('name="type"'));
-    assert.ok(simHtml.includes('id="nav-back"') && simHtml.includes('id="nav-forward"'));
+  it("has a left folding panel with sectioned controls and a centered stage", () => {
+    const html = read("simulator.html");
+    const css = read("simulator.css");
+    const js = read("simulator.js");
+    assert.ok(html.includes('id="panel"'), "left panel");
+    assert.ok(html.includes('id="panel-rail"'), "collapsed icon rail");
+    for (const section of ["site", "device", "view", "capture", "settings"]) {
+      assert.ok(html.includes(`id="section-${section}"`), `${section} section`);
+      assert.ok(html.includes(`data-section="${section}"`), `${section} rail button`);
+    }
+    assert.ok(!html.includes('id="toolbar"'), "old top toolbar is gone");
+    assert.ok(html.includes('id="stage-row"'), "centered stage row");
+    assert.ok(css.includes("margin: auto"), "stage row centers as a group");
+    assert.ok(css.includes("body.panel-expanded #panel"), "expanded panel state");
+    assert.ok(js.includes("pwPanelExpanded"), "panel state remembered");
+    // Canvas is lighter than the device frames so devices pop.
+    assert.ok(css.includes("--canvas: #2b2b2e;"), "mid-charcoal canvas");
+    assert.ok(css.includes("body.glow #stage"), "canvas glow");
   });
 
-  it("manifest and package.json are synced at MV3 0.2.1 and all files + icons exist", () => {
-    const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"));
-    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+  it("renders realistic CSS frames per family and a screenshot frame toggle", () => {
+    const css = read("simulator.css");
+    const html = read("simulator.html");
+    const js = read("simulator.js");
+    for (const family of ["iphone", "android", "tablet", "watch", "macbook", "laptop", "desktop"]) {
+      assert.ok(css.includes(`.frame-${family}`), `${family} frame styles`);
+    }
+    assert.ok(css.includes(".laptop-base"), "laptop wedge base");
+    assert.ok(css.includes(".hw-crown"), "watch crown");
+    assert.ok(css.includes(".wordmark"), "laptop wordmark");
+    assert.ok(html.includes('id="shot-frame"'), "screenshot frame/screen toggle");
+    assert.ok(js.includes('mode === "screen"'), "screen-only capture path");
+    assert.ok(js.includes("FRAME_RADIUS = { phone: 44, tablet: 26, watch: 34, desktop: 10 }"));
+    assert.ok(!js.includes("}, 5000);"), "no blind 5s storage poll");
+    assert.ok(js.includes("deleteCustomDevice"));
+    assert.ok(html.includes('name="type"'));
+    assert.ok(html.includes('id="nav-back"') && html.includes('id="nav-forward"'));
+  });
+
+  it("manifest and package.json are synced at MV3 0.3.0 and all files + icons exist", () => {
+    const manifest = JSON.parse(read("manifest.json"));
+    const pkg = JSON.parse(read("package.json"));
     assert.equal(manifest.manifest_version, 3);
-    assert.equal(manifest.version, "0.2.1");
+    assert.equal(manifest.version, "0.3.0");
     assert.equal(pkg.version, manifest.version);
     assert.ok([...manifest.description].length <= 132, "CWS description <= 132 chars");
     for (const rel of [
       "background.js", "content.js", "override.js", "devices.js", "gif.js",
       "simulator.html", "simulator.js", "simulator.css",
-      "icons/icon16.png", "icons/icon32.png", "icons/icon48.png", "icons/icon128.png"
+      "icons/icon16.png", "icons/icon32.png", "icons/icon48.png", "icons/icon128.png",
+      ".github/workflows/ci.yml"
     ]) {
       assert.ok(fs.existsSync(path.join(ROOT, rel)), `missing ${rel}`);
     }

@@ -7,65 +7,97 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
+### Added
+
+- Left folding control panel: collapses to a slim icon rail (Site, Device,
+  View, Capture, Settings) and expands to descriptive, sectioned controls
+  with a smooth transition. Panel state, canvas glow and screenshot mode
+  are remembered across sessions.
+- Realistic pure-CSS device frames per family: iPhone (metallic edge, side
+  buttons, Dynamic Island/notch), Galaxy/Pixel and other Android phones
+  (punch-hole camera), iPad/tablet (uniform bezels, bezel camera),
+  MacBook Air/Pro (lid, camera dot, hinge, wedge base with thumb notch and
+  wordmark), generic laptop, desktop monitor with stand, and watch
+  (rounded case, crown, side button, band). Frames scale with device size,
+  zoom and rotation; landscape phone buttons ride the long edges.
+- MacBook Air 13" (1280×832) and MacBook Pro 14" (1512×982) devices.
+- Screenshot capture toggle: include the device frame or capture the
+  screen only, with transparent corners either way.
+
+### Changed
+
+- Devices are centered on screen when one is shown, and side-by-side
+  devices are centered as a group (was top-left aligned under a top
+  toolbar).
+- Stage canvas is now a mid charcoal, lighter than the near-black device
+  frames, with a subtle radial glow and deeper device shadow so devices
+  pop (glow can be turned off in Settings).
+- Controls moved from the top toolbar into the left panel; all 0.2.x
+  controls (Back/Forward/Reload, device picker, add/custom devices,
+  rotate, zoom, frame toggle, screenshot, WebM/MP4/GIF recording) are
+  preserved.
+
 ## [0.2.1] - 2026-12-24
 
 ### Changed
 
-- Replaced the extension icons with Fred's approved Option A (Unified KITT Hardware) icon set: `icons/icon16.png`, `icons/icon32.png`, `icons/icon48.png`, `icons/icon128.png`.
-- Added the master vector source `icons/icon.svg` (not included in the release zip).
+- Replaced the extension icons with the approved Option A (Unified KITT
+  Hardware) icon set: `icons/icon16.png`, `icons/icon32.png`,
+  `icons/icon48.png`, `icons/icon128.png`.
+- Added the master vector source `icons/icon.svg` (not included in the
+  release zip).
 
 ## [0.2.0] - 2026-12-23
 
 ### Added
 
-- Committed generated extension icons (`icons/icon{16,32,48,128}.png`) and GitHub
-  Actions CI + tag-based release workflow.
-- Per-pane device emulation so side-by-side devices (e.g. iPhone beside Desktop
-  1920) each receive their own `navigator`, `screen`, `devicePixelRatio`,
-  `maxTouchPoints`, and `userAgentData` overrides.
+- Committed generated extension icons and GitHub Actions CI + tag-based
+  release workflow.
+- Per-pane device emulation so side-by-side devices each receive their own
+  `navigator`, `screen`, `devicePixelRatio`, `maxTouchPoints`, and
+  `userAgentData` overrides.
 - Client Hints spoofing (`Sec-CH-UA-Platform`, `Sec-CH-UA-Mobile`,
   `navigator.userAgentData`, `navigator.platform`).
-- Back, Forward, and active-pane URL bar sync controls, plus `:focus-visible`
-  keyboard focus styles.
-- Device type selection (`phone`, `tablet`, `watch`, `desktop`) and delete
-  support for custom devices.
+- Back, Forward, and active-pane URL bar sync controls, plus
+  `:focus-visible` keyboard focus styles.
+- Device type selection and delete support for custom devices.
 - Privacy policy link and expanded "Honest limits" documentation in README.
 
 ### Changed
 
-- Updated simulator UI to the Wrider **Obsidian** dark palette (`#121212` /
-  `#1a1a1a` / `#1f1f1f` / `#f5f5f5`) with KITT red accent and cleaner
-  toolbar wrapping at narrow widths.
-- Refreshed iPadOS (macOS-style Safari) and Android (Chrome 145) user agents.
-- Drag-to-scroll now scrolls the nearest scrollable container under the pointer
-  before falling back to `window`, and skips interactive form inputs.
-- Last-used device is saved only when changed instead of polling every 5 seconds.
+- Simulator UI moved to the Wrider Obsidian dark palette with KITT red
+  accent.
+- Refreshed iPadOS (macOS-style Safari) and Android (Chrome 145) user
+  agents.
+- Drag-to-scroll scrolls the nearest scrollable container under the
+  pointer before falling back to `window`, and skips form inputs.
+- Last-used device is saved only when changed instead of polling.
 
 ### Fixed
 
-- Per-tab bounded `declarativeNetRequest` rule IDs so multiple simulator tabs
-  never overwrite or delete each other's UA or framing rules.
-- Awaited config registration before initial `iframe.src` load so the first
-  request in a fresh simulator tab sends the emulated mobile UA.
-- Persisted simulator tab state in `chrome.storage.session` to survive MV3
-  service-worker idle termination, with stale rule cleanup on startup.
-- Screenshots now clip corners using each device type's actual bezel radius
-  (44 phone, 26 tablet, 34 watch, 10 desktop) instead of always using 44.
+- Per-tab bounded `declarativeNetRequest` rule IDs so multiple simulator
+  tabs never overwrite each other's rules.
+- Config registration awaited before initial `iframe.src` load.
+- Simulator tab state persisted in `chrome.storage.session` across MV3
+  service-worker idle termination, with stale rule cleanup.
+- Screenshots clip corners using each device type's bezel radius.
 
 ## [0.1.0] - 2026-12-23
 
 ### Added
 
-- First release. Device simulator with 35+ current phones, tablets, watches
-  and desktop sizes — every device free, no Pro paywall.
+- First release. Device simulator with 35+ current phones, tablets,
+  watches and desktop sizes — every device free, no Pro paywall.
 - Custom devices (viewport, pixel ratio, user agent) saved locally.
-- Up to 4 devices side by side, rotation, zoom, optional device frames with
-  Dynamic Island / notch / punch-hole.
-- Mobile user-agent spoofing via request headers and `navigator` overrides,
-  plus touch points, screen size and device pixel ratio emulation.
+- Up to 4 devices side by side, rotation, zoom, optional device frames
+  with Dynamic Island / notch / punch-hole.
+- Mobile user-agent spoofing via request headers and `navigator`
+  overrides, plus touch points, screen size and device pixel ratio
+  emulation.
 - Drag-to-scroll touch emulation inside simulated pages.
-- Frame-blocking headers (`X-Frame-Options`, CSP) stripped for simulator
-  frames only, so most sites load.
+- Frame-blocking headers stripped for simulator frames only.
 - Transparent PNG screenshots of the framed device.
 - Recording in WebM, MP4 and GIF — all formats free.
 - KITT scanner branding to match Night Wrider and Deal Wrider.

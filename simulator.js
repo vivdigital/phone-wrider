@@ -1,9 +1,27 @@
 // Phone Wrider simulator page.
+// 0.3.0: left folding control panel, devices centered on a lighter canvas,
+// realistic pure-CSS frames per family, screenshot frame/screen toggle.
+// Per-pane emulation, UA/Client-Hints spoofing and recording are unchanged
+// from 0.2.x.
 "use strict";
 
 const $ = (s) => document.querySelector(s);
 const stage = $("#stage");
-const BEZEL = { phone: 12, tablet: 16, watch: 10, desktop: 8 };
+const stageRow = $("#stage-row");
+
+// Frame geometry per family, in unscaled CSS px. `pad` is the bezel around
+// the screen; `extra` is room the scaler reserves for hardware that sticks
+// out (side buttons, crown, laptop base, monitor stand, watch bands).
+const FRAME_GEOM = {
+  iphone:  { pad: { t: 11, r: 11, b: 11, l: 11 }, extra: { t: 0, r: 4, b: 0, l: 4 }, radius: 54, screenRadius: 44 },
+  android: { pad: { t: 10, r: 10, b: 10, l: 10 }, extra: { t: 0, r: 4, b: 0, l: 0 }, radius: 38, screenRadius: 29 },
+  tablet:  { pad: { t: 18, r: 18, b: 18, l: 18 }, extra: { t: 0, r: 4, b: 0, l: 0 }, radius: 30, screenRadius: 14 },
+  watch:   { pad: { t: 11, r: 11, b: 11, l: 11 }, extra: { t: 32, r: 8, b: 32, l: 0 }, radius: 64, screenRadius: 54 },
+  macbook: { pad: { t: 14, r: 14, b: 30, l: 14 }, extra: { t: 0, r: 0, b: 20, l: 0 }, radius: 20, screenRadius: 8 },
+  laptop:  { pad: { t: 13, r: 13, b: 24, l: 13 }, extra: { t: 0, r: 0, b: 16, l: 0 }, radius: 16, screenRadius: 6 },
+  desktop: { pad: { t: 10, r: 10, b: 16, l: 10 }, extra: { t: 0, r: 0, b: 42, l: 0 }, radius: 12, screenRadius: 4 }
+};
+// Kept for the screenshot corner-radius contract from 0.2.x.
 const FRAME_RADIUS = { phone: 44, tablet: 26, watch: 34, desktop: 10 };
 
 let customDevices = [];
@@ -151,21 +169,58 @@ function paneConfig(pane) {
   };
 }
 
+// Outer (framed) size of a pane before scaling, including hardware extras.
+// Laptop bases are wider than the lid, so reserve their overhang too.
+function frameOuter(pane) {
+  const d = deviceById(pane.deviceId);
+  const { w, h } = paneDims(pane);
+  const framed = $("#frame-toggle").checked;
+  if (!framed) return { w, h, geom: null, family: pwFrameFamily(d) };
+  const family = pwFrameFamily(d);
+  const geom = FRAME_GEOM[family] || FRAME_GEOM.android;
+  const lidW = w + geom.pad.l + geom.pad.r;
+  const baseOverhang = family === "macbook" ? lidW * 0.045
+    : family === "laptop" ? lidW * 0.03 : 0;
+  return {
+    w: lidW + geom.extra.l + geom.extra.r + baseOverhang * 2,
+    h: h + geom.pad.t + geom.pad.b + geom.extra.t + geom.extra.b,
+    geom,
+    family,
+    baseOverhang
+  };
+}
+
 function renderPane(pane) {
   const d = deviceById(pane.deviceId);
   const { w, h } = paneDims(pane);
   const framed = $("#frame-toggle").checked;
-  const bezel = framed ? (BEZEL[d.type] || 12) : 0;
+  const outer = frameOuter(pane);
   const zoomVal = $("#zoom").value;
+  // Fit: share the stage width across panes, keep the whole framed device
+  // (plus its header) inside the stage height.
   let scale = zoomVal === "fit"
-    ? Math.min(1, (stage.clientHeight - 90) / (h + bezel * 2), (stage.clientWidth - 60) / panes.length / (w + bezel * 2))
+    ? Math.min(1,
+        (stage.clientHeight - 110) / outer.h,
+        ((stage.clientWidth - 56) / panes.length - 36) / outer.w)
     : parseFloat(zoomVal);
-  scale = Math.max(0.1, scale);
+  scale = Math.max(0.08, scale);
 
-  pane.scaler.style.width = (w + bezel * 2) * scale + "px";
-  pane.scaler.style.height = (h + bezel * 2) * scale + "px";
-  pane.deviceEl.className = `device ${d.type}${framed ? "" : " no-frame"}`;
+  pane.scaler.style.width = outer.w * scale + "px";
+  pane.scaler.style.height = outer.h * scale + "px";
+  const geom = outer.geom;
+  const offsetX = framed ? geom.extra.l + outer.baseOverhang : 0;
+  const offsetY = framed ? geom.extra.t : 0;
+  pane.deviceEl.className =
+    `device ${d.type} frame-${outer.family}${pane.landscape ? " landscape" : ""}${framed ? "" : " no-frame"}`;
+  pane.deviceEl.style.left = offsetX + "px";
+  pane.deviceEl.style.top = offsetY + "px";
   pane.deviceEl.style.transform = `scale(${scale})`;
+  if (framed) {
+    pane.deviceEl.style.padding =
+      `${geom.pad.t}px ${geom.pad.r}px ${geom.pad.b}px ${geom.pad.l}px`;
+  } else {
+    pane.deviceEl.style.padding = "0";
+  }
   pane.screenEl.style.width = w + "px";
   pane.screenEl.style.height = h + "px";
   pane.iframe.style.width = w + "px";
@@ -173,10 +228,13 @@ function renderPane(pane) {
   pane.notchEl.className = "notch " + (framed && !pane.landscape ? d.notch : "none");
   pane.notchEl.style.display = framed && !pane.landscape && d.notch !== "none" ? "" : "none";
   pane.homeEl.style.display = framed && d.type === "phone" ? "" : "none";
+  pane.wordmarkEl.textContent = d.wordmark || (outer.family === "laptop" ? "Laptop" : "");
+  pane.wordmarkEl.style.display =
+    framed && (outer.family === "macbook" || outer.family === "laptop") ? "" : "none";
   pane.nameEl.textContent = d.name;
   pane.metaEl.textContent = `${w}×${h} @${d.dpr}x${pane.landscape ? " landscape" : ""}`;
   pane.scale = scale;
-  pane.bezel = bezel;
+  pane.outer = outer;
 }
 
 function renderAll() {
@@ -222,13 +280,25 @@ async function addPane(deviceId, opts = {}) {
       <button class="pane-close" title="Remove">✕</button>
     </div>
     <div class="device-scaler">
-      <div class="device"><div class="screen">
-        <iframe sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"></iframe>
-        <div class="notch"></div><div class="home-bar"></div>
-      </div></div>
+      <div class="device">
+        <span class="band band-top"></span><span class="band band-bottom"></span>
+        <span class="hw hw-btn hw-action"></span>
+        <span class="hw hw-btn hw-vol-up"></span>
+        <span class="hw hw-btn hw-vol-down"></span>
+        <span class="hw hw-btn hw-power"></span>
+        <span class="hw hw-crown"></span>
+        <span class="hw hw-cam"></span>
+        <div class="screen">
+          <iframe sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"></iframe>
+          <div class="notch"></div><div class="home-bar"></div>
+        </div>
+        <div class="wordmark"></div>
+        <div class="laptop-base"></div>
+        <div class="stand"></div>
+      </div>
     </div>`;
   el.querySelector("iframe").name = initName;
-  stage.appendChild(el);
+  stageRow.appendChild(el);
   const pane = {
     paneId,
     deviceId,
@@ -240,11 +310,31 @@ async function addPane(deviceId, opts = {}) {
     screenEl: el.querySelector(".screen"),
     notchEl: el.querySelector(".notch"),
     homeEl: el.querySelector(".home-bar"),
+    wordmarkEl: el.querySelector(".wordmark"),
     nameEl: el.querySelector(".name"),
     metaEl: el.querySelector(".meta"),
     scale: 1,
-    bezel: 12
+    outer: null
   };
+  // Show only the hardware that belongs to this pane's frame family.
+  pane.syncHardware = () => {
+    const family = pwFrameFamily(deviceById(pane.deviceId));
+    const show = {
+      ".hw-action": family === "iphone",
+      ".hw-vol-up": ["iphone", "android", "tablet"].includes(family),
+      ".hw-vol-down": family === "iphone",
+      ".hw-power": ["iphone", "android", "tablet", "watch"].includes(family),
+      ".hw-crown": family === "watch",
+      ".hw-cam": ["tablet", "macbook", "laptop", "desktop"].includes(family),
+      ".band": family === "watch",
+      ".laptop-base": family === "macbook" || family === "laptop",
+      ".stand": family === "desktop"
+    };
+    for (const [sel, visible] of Object.entries(show)) {
+      el.querySelectorAll(sel).forEach((n) => { n.style.display = visible ? "" : "none"; });
+    }
+  };
+  pane.syncHardware();
   const index = () => panes.indexOf(pane);
   el.addEventListener("pointerdown", () => {
     const idx = index();
@@ -299,24 +389,38 @@ function download(blob, filename) {
 
 const stamp = () => new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 
-// Crop the visible tab capture to a pane's device frame, with transparent
-// corners matching the device type's bezel radius.
-async function capturePaneCanvas(pane) {
+// Crop the visible tab capture to a pane, with transparent corners.
+// Mode "framed" captures the whole framed device (hardware included);
+// mode "screen" captures just the screen area. Recording always captures
+// the framed device, as before.
+async function capturePaneCanvas(pane, mode) {
   const res = await chrome.runtime.sendMessage({ type: "pw-capture" });
   if (!res || !res.ok) throw new Error(res?.error || "capture failed");
   const img = new Image();
   await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = res.dataUrl; });
-  const rect = pane.scaler.getBoundingClientRect();
+  const framed = $("#frame-toggle").checked;
+  const screenOnly = mode === "screen" || !framed;
+  const rect = (screenOnly ? pane.screenEl : pane.scaler).getBoundingClientRect();
   const ratio = img.width / window.innerWidth;
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(rect.width * ratio);
   canvas.height = Math.round(rect.height * ratio);
   const ctx = canvas.getContext("2d");
   const d = deviceById(pane.deviceId);
-  const radius = ($("#frame-toggle").checked ? frameRadiusForType(d.type) : 0) * pane.scale * ratio;
-  ctx.beginPath();
-  ctx.roundRect(0, 0, canvas.width, canvas.height, radius);
-  ctx.clip();
+  const geom = FRAME_GEOM[pwFrameFamily(d)] || FRAME_GEOM.android;
+  // Laptop/desktop captures keep their base/stand silhouette unclipped;
+  // rounded families clip to the frame (or screen) radius.
+  const radius = !framed ? 0
+    : screenOnly ? geom.screenRadius * pane.scale * ratio
+    : (pwFrameFamily(d) === "macbook" || pwFrameFamily(d) === "laptop" ||
+       pwFrameFamily(d) === "desktop")
+      ? 0
+      : Math.max(frameRadiusForType(d.type), geom.radius) * pane.scale * ratio;
+  if (radius > 0) {
+    ctx.beginPath();
+    ctx.roundRect(0, 0, canvas.width, canvas.height, radius);
+    ctx.clip();
+  }
   ctx.drawImage(img, rect.left * ratio, rect.top * ratio, rect.width * ratio, rect.height * ratio,
     0, 0, canvas.width, canvas.height);
   return canvas;
@@ -324,7 +428,11 @@ async function capturePaneCanvas(pane) {
 
 async function screenshot(pane) {
   try {
-    const canvas = await capturePaneCanvas(pane);
+    const mode = $("#shot-frame").value;
+    if (mode === "framed" && !$("#frame-toggle").checked) {
+      toast("Frame is hidden — capturing the screen only.");
+    }
+    const canvas = await capturePaneCanvas(pane, mode);
     canvas.toBlob((blob) => {
       download(blob, `phone-wrider-${pane.deviceId}-${stamp()}.png`);
       toast("Screenshot saved.");
@@ -389,7 +497,7 @@ async function startRecording() {
       : ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m));
     if (!mime) {
       stream.getTracks().forEach((t) => t.stop());
-      btn.classList.remove("recording"); btn.textContent = "● Rec";
+      btn.classList.remove("recording"); btn.textContent = "● Record";
       toast(`${format.toUpperCase()} recording is not supported by this Chrome. Try WebM.`);
       return;
     }
@@ -422,9 +530,41 @@ async function stopRecording() {
   rec.stream.getTracks().forEach((t) => t.stop());
   const btn = $("#record");
   btn.classList.remove("recording");
-  btn.textContent = "● Rec";
+  btn.textContent = "● Record";
   toast("Recording saved.");
 }
+
+// ---------- left folding panel ----------
+function setPanelExpanded(expanded, focusSection) {
+  document.body.classList.toggle("panel-expanded", expanded);
+  const toggle = $("#panel-toggle");
+  toggle.setAttribute("aria-expanded", String(expanded));
+  toggle.title = expanded ? "Collapse controls" : "Expand controls";
+  chrome.storage.local.set({ pwPanelExpanded: expanded }).catch(() => {});
+  // Stage width changes with the panel; refit after the transition.
+  setTimeout(renderAll, 300);
+  if (expanded && focusSection) {
+    const section = $("#section-" + focusSection);
+    if (section) {
+      section.scrollIntoView({ block: "start", behavior: "smooth" });
+      const first = section.querySelector("input, select, button");
+      if (first) setTimeout(() => first.focus({ preventScroll: true }), 320);
+    }
+  }
+}
+$("#panel-toggle").addEventListener("click", () => {
+  setPanelExpanded(!document.body.classList.contains("panel-expanded"));
+});
+document.querySelectorAll(".rail-btn").forEach((btn) => {
+  btn.addEventListener("click", () => setPanelExpanded(true, btn.dataset.section));
+});
+$("#glow-toggle").addEventListener("change", (e) => {
+  document.body.classList.toggle("glow", e.target.checked);
+  chrome.storage.local.set({ pwCanvasGlow: e.target.checked }).catch(() => {});
+});
+$("#shot-frame").addEventListener("change", (e) => {
+  chrome.storage.local.set({ pwShotFrame: e.target.value }).catch(() => {});
+});
 
 // ---------- wiring ----------
 $("#url-form").addEventListener("submit", (e) => { e.preventDefault(); loadUrl($("#url").value); });
@@ -438,11 +578,13 @@ $("#nav-forward").addEventListener("click", () => {
   if (pane) chrome.runtime.sendMessage({ type: "pw-history", paneId: pane.paneId, dir: "forward" }).catch(() => {});
 });
 $("#device-picker").addEventListener("change", async (e) => {
-  panes[activePane].deviceId = e.target.value;
+  const pane = panes[activePane];
+  pane.deviceId = e.target.value;
+  pane.syncHardware();
   renderAll();
   await sendConfig();
-  replacePaneIframe(panes[activePane]);
-  if (currentUrl) panes[activePane].iframe.src = currentUrl; // re-request with new UA
+  replacePaneIframe(pane);
+  if (currentUrl) pane.iframe.src = currentUrl; // re-request with new UA
 });
 $("#add-pane").addEventListener("click", async () => {
   const current = panes[activePane].deviceId;
@@ -500,22 +642,35 @@ $("#custom-form").addEventListener("submit", async (e) => {
   await chrome.storage.local.set({ pwCustomDevices: customDevices });
   buildPicker();
   renderCustomList();
-  panes[activePane].deviceId = device.id;
+  const pane = panes[activePane];
+  pane.deviceId = device.id;
+  pane.syncHardware();
   renderAll();
   await sendConfig();
-  replacePaneIframe(panes[activePane]);
-  if (currentUrl) panes[activePane].iframe.src = currentUrl;
+  replacePaneIframe(pane);
+  if (currentUrl) pane.iframe.src = currentUrl;
   toast(`Custom device "${device.name}" saved.`);
 });
 
 (async () => {
-  const stored = await chrome.storage.local.get(["pwCustomDevices", "pwLastDevice"]);
+  const stored = await chrome.storage.local.get([
+    "pwCustomDevices", "pwLastDevice", "pwPanelExpanded", "pwCanvasGlow", "pwShotFrame"
+  ]);
   customDevices = stored.pwCustomDevices || [];
   lastSavedDevice = stored.pwLastDevice || "";
+  document.body.classList.toggle("panel-expanded", stored.pwPanelExpanded !== false);
+  $("#panel-toggle").setAttribute("aria-expanded",
+    String(document.body.classList.contains("panel-expanded")));
+  const glow = stored.pwCanvasGlow !== false;
+  document.body.classList.toggle("glow", glow);
+  $("#glow-toggle").checked = glow;
+  if (stored.pwShotFrame === "screen" || stored.pwShotFrame === "framed") {
+    $("#shot-frame").value = stored.pwShotFrame;
+  }
   buildPicker();
   await addPane(stored.pwLastDevice || "iphone-17-pro", { deferLoad: true });
   await sendConfig();
   const param = new URLSearchParams(location.search).get("url");
   if (param) await loadUrl(param);
-  else $("#url").focus();
+  else if (document.body.classList.contains("panel-expanded")) $("#url").focus();
 })();
