@@ -178,6 +178,16 @@ describe("UI & packaging", () => {
     assert.ok(html.includes('name="type"'));
     assert.ok(!html.includes('id="nav-back"') && !html.includes('id="nav-forward"'),
       "panel Back/Forward buttons are gone (moved to panes)");
+    // Regressions verified across 0.3.0 & 1.0.0 (kept in 1.1.0):
+    assert.ok(js.includes("(offsetX * scale)"), "deviceEl left offset is scaled to .device-scaler space");
+    assert.ok(js.includes("(offsetY * scale)"), "deviceEl top offset is scaled to .device-scaler space");
+    assert.ok(js.includes('pane.landscape && family === "iphone"'), "landscape phone extra offsets reserved");
+    assert.ok(js.includes('family === "watch"'), "watch framed screenshot keeps band silhouette unclipped");
+    assert.ok(js.includes('$("#panel-toggle").title = panelExpanded'), "panel toggle tooltip synced on init");
+    assert.ok(js.includes("stageAvailW"), "fit zoom accounts for inter-pane gaps");
+    assert.ok(js.includes('$("#panel").addEventListener("transitionend"'), "stage refits after panel width transition");
+    const delFn = js.slice(js.indexOf("async function deleteCustomDevice"), js.indexOf("function paneDims"));
+    assert.ok(delFn.includes("p.syncHardware()"), "deleting a custom device refreshes pane hardware");
   });
 
   it("shows one device dropdown per slot, capped at 4, active highlighted", () => {
@@ -238,11 +248,25 @@ describe("UI & packaging", () => {
     assert.equal(historyDeltaForDirection("reload"), 0);
   });
 
-  it("manifest and package.json are synced at MV3 1.0.1 and all files + icons exist", () => {
+  it("Go button uses the muted crimson, not the bright KITT red, with no text shadow", () => {
+    const css = read("simulator.css");
+    const block = css.slice(css.indexOf("button.primary {"));
+    const primary = block.slice(0, block.indexOf("select:hover"));
+    assert.ok(primary.includes("background: #9e1b22"), "Go base is muted crimson");
+    assert.ok(primary.includes("border-color: #c2353b"), "Go border is complementary crimson");
+    assert.ok(primary.includes("button.primary:hover { background: #b8252d"), "Go hover");
+    assert.ok(primary.includes("button.primary:active { background: #87161c"), "Go pressed");
+    assert.ok(primary.includes("text-shadow: none"), "no text shadow on Go");
+    assert.ok(!primary.includes("var(--accent)") && !primary.includes("#ff4545"),
+      "Go no longer uses the bright accent red");
+    assert.ok(css.includes("--accent: #ff3131;"), "scanner/slot accent stays bright KITT red");
+  });
+
+  it("manifest and package.json are synced at MV3 1.1.0 and all files + icons exist", () => {
     const manifest = JSON.parse(read("manifest.json"));
     const pkg = JSON.parse(read("package.json"));
     assert.equal(manifest.manifest_version, 3);
-    assert.equal(manifest.version, "1.0.1");
+    assert.equal(manifest.version, "1.1.0");
     assert.equal(pkg.version, manifest.version);
     assert.ok([...manifest.description].length <= 132, "CWS description <= 132 chars");
     for (const rel of [

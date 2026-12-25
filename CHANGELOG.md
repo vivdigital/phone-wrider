@@ -7,10 +7,18 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [1.0.1] - 2026-12-25
+## [1.1.0] - 2026-12-25
 
 ### Changed
 
+- The Go button in the left panel now uses a muted crimson (#9e1b22,
+  border #c2353b; hover #b8252d, pressed #87161c) instead of the bright
+  KITT red (#ff3131), which read as jarring on the Obsidian panel. White
+  label, no text shadow; contrast 7.97:1.
+- Each device pane's header now puts the device name on its own line
+  with that device's Back/Forward/Reload and Rotate/Screenshot/Remove
+  buttons beneath it, and the header no longer widens the pane past the
+  device, so three or four panes fit the stage without sideways scrolling.
 - Back, Forward and Reload moved out of the left panel's Site section
   into a button bar at the top of each device pane, so it is obvious
   which device they control. Each pane's buttons navigate/reload only
@@ -18,6 +26,15 @@ and this project uses [Semantic Versioning](https://semver.org/).
   in the panel. Reload uses a circular-arrow glyph with a "Reload page"
   tooltip; Rotate uses a phone-with-curved-arrow glyph with a
   "Rotate device" tooltip, so the two no longer look alike.
+
+
+### Fixed
+
+- Restored the 0.3.0/1.0.0 review fixes that this change had reverted:
+  scaled frame offsets, landscape phone button offsets, custom-device
+  delete hardware sync, panel toggle tooltip on load, stage refit after
+  the panel transition, fit-zoom gap math, and unclipped watch bands in
+  framed screenshots. Their regression tests are back as well.
 
 ## [1.0.0] - 2026-12-25
 
@@ -42,7 +59,7 @@ First official release. 🎄
   Custom devices can be created as type Laptop; saved devices and the
   last-selected device are unaffected.
 
-## [0.3.0] - 2026-12-24
+## [0.3.0] - 2026-12-25
 
 ### Added
 

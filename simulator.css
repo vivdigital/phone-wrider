@@ -1,4 +1,4 @@
-/* Phone Wrider 1.0.1 — left folding panel, centered stage, CSS device frames.
+/* Phone Wrider 1.1.0 — left folding panel, centered stage, CSS device frames.
    Palette keeps the Wrider Obsidian tokens. Hardware is light
    metallic (silver/titanium rim, silver laptop base) against the charcoal
    canvas, with the black bezel kept inside the rim, so no device reads
@@ -94,8 +94,13 @@ input, select, button {
 input[type="checkbox"] { accent-color: var(--accent); padding: 0; }
 button { cursor: pointer; }
 button:hover { background: var(--panel-hover); border-color: var(--accent); }
-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
-button.primary:hover { background: #ff4545; }
+/* Go: muted crimson in the KITT red family, so it sits calmly on the Obsidian
+   panel and leaves the bright #ff3131/#ff2a2a accent to the scanner and slot outline. */
+button.primary {
+  background: #9e1b22; border-color: #c2353b; color: #ffffff; font-weight: 700; text-shadow: none;
+}
+button.primary:hover { background: #b8252d; border-color: #c2353b; }
+button.primary:active { background: #87161c; border-color: #c2353b; }
 select:hover, input:hover { border-color: var(--border-strong); }
 input:focus-visible, select:focus-visible, button:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
@@ -135,11 +140,19 @@ body.glow #stage {
   align-items: center; justify-content: center;
 }
 .pane { display: flex; flex-direction: column; align-items: center; gap: 10px; flex: none; }
+/* The header never widens its pane past the device: inline-size containment
+   drops it from the pane's intrinsic width, and align-self: stretch gives it
+   the device width. Device name on top, this device's nav + actions below. */
 .pane-head {
-  width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center; gap: 10px; color: #c9c9cd; font-size: 13px;
+  width: auto; align-self: stretch; contain: inline-size;
+  display: grid; grid-template-columns: auto auto;
+  justify-content: center;
+  grid-template-areas: "title title" "nav actions";
+  align-items: center; row-gap: 6px; column-gap: 8px; color: #c9c9cd; font-size: 13px;
 }
-.pane-title { min-width: 0; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; }
+.pane-title { grid-area: title; justify-content: center; min-width: 0; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; }
+.pane-nav { grid-area: nav; }
+.pane-actions { grid-area: actions; }
 .pane-head .name { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .pane-head .meta { flex: none; }
 .pane.active .pane-head .name { color: var(--accent); }
