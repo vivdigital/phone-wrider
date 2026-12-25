@@ -1,4 +1,6 @@
 // Phone Wrider simulator page.
+// 1.0.0: first official release — one device dropdown per slot (max 4),
+// active slot highlighted; light metallic frames; MacBooks under laptops.
 // 0.3.0: left folding control panel, devices centered on a lighter canvas,
 // realistic pure-CSS frames per family, screenshot frame/screen toggle.
 // Per-pane emulation, UA/Client-Hints spoofing and recording are unchanged
@@ -22,7 +24,7 @@ const FRAME_GEOM = {
   desktop: { pad: { t: 10, r: 10, b: 16, l: 10 }, extra: { t: 0, r: 0, b: 42, l: 0 }, radius: 12, screenRadius: 4 }
 };
 // Kept for the screenshot corner-radius contract from 0.2.x.
-const FRAME_RADIUS = { phone: 44, tablet: 26, watch: 34, desktop: 10 };
+const FRAME_RADIUS = { phone: 44, tablet: 26, watch: 34, laptop: 10, desktop: 10 };
 
 let customDevices = [];
 let panes = []; // {paneId, deviceId, landscape, el, iframe, scaler, deviceEl, ...}
@@ -30,6 +32,7 @@ let activePane = 0;
 let currentUrl = "";
 let lastSavedDevice = "";
 let paneSeq = 0;
+const MAX_PANES = 4;
 
 const allDevices = () => [...PW_DEVICES, ...customDevices];
 const deviceById = (id) => allDevices().find((d) => d.id === id) || PW_DEVICES[0];
@@ -59,12 +62,13 @@ function saveLastDevice(deviceId) {
   chrome.storage.local.set({ pwLastDevice: deviceId }).catch(() => {});
 }
 
-function buildPicker() {
-  const picker = $("#device-picker");
+function buildPickerOptions(picker) {
   picker.innerHTML = "";
   const groups = new Map();
   for (const d of allDevices()) {
-    const key = d.custom ? "Custom" : `${d.brand} ${d.type === "phone" ? "phones" : d.type + "s"}`;
+    const key = d.custom ? "Custom"
+      : d.brand === "Desktop" ? "Desktops"
+      : `${d.brand} ${d.type === "phone" ? "phones" : d.type + "s"}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(d);
   }
@@ -79,6 +83,95 @@ function buildPicker() {
     }
     picker.appendChild(group);
   }
+}
+
+// One dropdown per simultaneous device slot, so it is always obvious which
+// control drives which pane. The active slot (capture/rotate target) is
+// highlighted; clicking a slot row or its pane makes it active.
+let slotsForceRebuild = true;
+function buildPicker() {
+  // Device list changed (custom add/delete): rebuild slot options.
+  slotsForceRebuild = true;
+  renderDeviceSlots();
+}
+
+function setActivePane(index) {
+  if (index < 0 || index >= panes.length || index === activePane) return;
+  activePane = index;
+  renderAll();
+  sendConfig();
+}
+
+async function changeSlotDevice(pane, deviceId) {
+  activePane = panes.indexOf(pane);
+  pane.deviceId = deviceId;
+  pane.syncHardware();
+  renderAll();
+  await sendConfig();
+  replacePaneIframe(pane);
+  if (currentUrl) pane.iframe.src = currentUrl; // re-request with new UA
+}
+
+function removePaneAt(index) {
+  if (panes.length === 1) { toast("Keep at least one device."); return; }
+  const [pane] = panes.splice(index, 1);
+  pane.el.remove();
+  activePane = Math.max(0, Math.min(activePane, panes.length - 1));
+  renderAll();
+  sendConfig();
+}
+
+function renderDeviceSlots() {
+  const container = $("#device-slots");
+  if (!container) return;
+  const rows = container.querySelectorAll(".device-slot");
+  if (slotsForceRebuild || rows.length !== panes.length) {
+    slotsForceRebuild = false;
+    container.innerHTML = "";
+    panes.forEach((pane, i) => {
+      const row = document.createElement("div");
+      row.className = "device-slot";
+      const label = document.createElement("label");
+      label.className = "ctl stack";
+      label.textContent = `Slot ${i + 1}`;
+      const select = document.createElement("select");
+      select.className = "slot-picker";
+      select.setAttribute("aria-label", `Device for slot ${i + 1}`);
+      buildPickerOptions(select);
+      select.value = pane.deviceId;
+      select.addEventListener("change", () => changeSlotDevice(pane, select.value));
+      label.appendChild(select);
+      row.appendChild(label);
+      if (i > 0) {
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "slot-remove";
+        remove.textContent = "×";
+        remove.title = `Remove slot ${i + 1}`;
+        remove.setAttribute("aria-label", `Remove slot ${i + 1}`);
+        remove.addEventListener("click", () => removePaneAt(panes.indexOf(pane)));
+        row.appendChild(remove);
+      }
+      row.addEventListener("pointerdown", (e) => {
+        if (!e.target.closest(".slot-remove")) setActivePane(panes.indexOf(pane));
+      });
+      container.appendChild(row);
+    });
+  }
+  // Sync values/active highlight without rebuilding (keeps focus and any
+  // open dropdown intact during resize/zoom re-renders).
+  container.querySelectorAll(".device-slot").forEach((row, i) => {
+    row.classList.toggle("active", i === activePane);
+    const select = row.querySelector(".slot-picker");
+    if (select && panes[i] && select.value !== panes[i].deviceId) {
+      select.value = panes[i].deviceId;
+    }
+  });
+  const addBtn = $("#add-pane");
+  const atMax = panes.length >= MAX_PANES;
+  addBtn.disabled = atMax;
+  addBtn.title = atMax ? "Max 4 devices" : "Add another device side by side";
+  $("#add-pane-hint").hidden = !atMax;
 }
 
 function renderCustomList() {
@@ -252,11 +345,9 @@ function renderAll() {
     pane.el.classList.toggle("active", i === activePane);
     renderPane(pane);
   });
+  renderDeviceSlots();
   const active = panes[activePane];
-  if (active) {
-    $("#device-picker").value = active.deviceId;
-    saveLastDevice(active.deviceId);
-  }
+  if (active) saveLastDevice(active.deviceId);
 }
 
 async function sendConfig() {
@@ -277,7 +368,7 @@ async function sendConfig() {
 }
 
 async function addPane(deviceId, opts = {}) {
-  if (panes.length >= 4) { toast("Four devices side by side is the max."); return null; }
+  if (panes.length >= MAX_PANES) { toast("Max 4 devices."); return null; }
   const paneId = "pw-pane-" + (++paneSeq);
   const initName = encodePaneName({ paneId, deviceId, landscape: false });
   const el = document.createElement("section");
@@ -346,14 +437,7 @@ async function addPane(deviceId, opts = {}) {
   };
   pane.syncHardware();
   const index = () => panes.indexOf(pane);
-  el.addEventListener("pointerdown", () => {
-    const idx = index();
-    if (idx !== -1 && idx !== activePane) {
-      activePane = idx;
-      renderAll();
-      sendConfig();
-    }
-  });
+  el.addEventListener("pointerdown", () => setActivePane(index()));
   el.querySelector(".pane-rotate").addEventListener("click", () => {
     pane.landscape = !pane.landscape;
     activePane = index();
@@ -361,14 +445,7 @@ async function addPane(deviceId, opts = {}) {
     sendConfig();
   });
   el.querySelector(".pane-shot").addEventListener("click", () => screenshot(pane));
-  el.querySelector(".pane-close").addEventListener("click", () => {
-    if (panes.length === 1) { toast("Keep at least one device."); return; }
-    panes.splice(index(), 1);
-    el.remove();
-    activePane = Math.max(0, Math.min(activePane, panes.length - 1));
-    renderAll();
-    sendConfig();
-  });
+  el.querySelector(".pane-close").addEventListener("click", () => removePaneAt(index()));
   panes.push(pane);
   if (opts.activate) activePane = panes.length - 1;
   renderAll();
@@ -591,15 +668,6 @@ $("#nav-forward").addEventListener("click", () => {
   const pane = panes[activePane];
   if (pane) chrome.runtime.sendMessage({ type: "pw-history", paneId: pane.paneId, dir: "forward" }).catch(() => {});
 });
-$("#device-picker").addEventListener("change", async (e) => {
-  const pane = panes[activePane];
-  pane.deviceId = e.target.value;
-  pane.syncHardware();
-  renderAll();
-  await sendConfig();
-  replacePaneIframe(pane);
-  if (currentUrl) pane.iframe.src = currentUrl; // re-request with new UA
-});
 $("#add-pane").addEventListener("click", async () => {
   const current = panes[activePane].deviceId;
   const next = PW_DEVICES.find((d) => d.id !== current && !panes.some((p) => p.deviceId === d.id));
@@ -636,7 +704,7 @@ $("#custom-device").addEventListener("click", () => {
 $("#custom-form").addEventListener("submit", async (e) => {
   if (e.submitter?.value !== "save") return;
   const data = new FormData(e.target);
-  const type = ["phone", "tablet", "watch", "desktop"].includes(String(data.get("type")))
+  const type = ["phone", "tablet", "watch", "laptop", "desktop"].includes(String(data.get("type")))
     ? String(data.get("type"))
     : "phone";
   const device = {

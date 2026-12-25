@@ -1,4 +1,6 @@
-# Phone Wrider
+# Phone Wrider 1.0
+
+**Version 1.0.0 — first official release (December 25, 2026).**
 
 Preview any website on current phones, tablets, watches and laptops, right
 in Chrome. Every device and every export format is free. No account, no
@@ -20,13 +22,15 @@ devices and most recording formats behind a Pro plan.
   as a group
 - **Realistic pure-CSS device frames** per family — iPhone (metallic edge,
   side buttons, Dynamic Island/notch), Galaxy/Pixel (punch-hole camera),
-  iPad/tablet (uniform bezels), MacBook (lid, camera, hinge, wedge base
+  iPad/tablet (uniform bezels), MacBook (silver lid edge, camera, hinge, silver wedge base
   with thumb notch and wordmark), generic laptop, desktop monitor with
   stand, watch (rounded case, crown, band). Frames scale with device,
   zoom and rotation
 - **Custom devices** — save and delete your own phone, tablet, watch or
   desktop viewports, pixel ratios and user agents
-- **Up to 4 devices side by side** with per-pane JS device emulation for
+- **Up to 4 devices side by side** — one dropdown per device slot in
+  the panel (Add/× to add or remove slots; the active slot is outlined
+  in red) — with per-pane JS device emulation for
   accurate responsive comparison
 - Portrait/landscape rotation, fit/50/75/100% zoom, Back/Forward/Reload +
   URL bar sync, optional device frame
@@ -51,8 +55,8 @@ devices and most recording formats behind a Pro plan.
    or install the packaged zip.
 2. Open any site and click the Phone Wrider icon — or open the simulator
    and paste a URL.
-3. Pick a device in the left panel (or collapse it to the icon rail),
-   rotate, add more devices, screenshot or record.
+3. Pick a device per slot in the left panel (or collapse it to the
+   icon rail), add up to 4 slots, rotate, screenshot or record.
 
 ## Honest limits
 

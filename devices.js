@@ -51,10 +51,11 @@ const PW_DEVICES = [
   { id: "apple-watch-ultra", name: "Apple Watch Ultra", brand: "Apple", type: "watch", year: 2025, w: 205, h: 251, dpr: 2, notch: "none", ua: IOS_UA() },
   { id: "apple-watch", name: "Apple Watch 46mm", brand: "Apple", type: "watch", year: 2025, w: 198, h: 242, dpr: 2, notch: "none", ua: IOS_UA() },
   { id: "galaxy-watch", name: "Galaxy Watch", brand: "Samsung", type: "watch", year: 2025, w: 192, h: 192, dpr: 2, notch: "none", ua: ANDROID_UA("SM-L330", "15") },
-  // Laptops & desktop reference sizes
-  { id: "macbook-air-13", name: "MacBook Air 13\"", brand: "Apple", type: "desktop", year: 2025, w: 1280, h: 832, dpr: 2, notch: "none", frame: "macbook", wordmark: "MacBook Air", ua: "" },
-  { id: "macbook-pro-14", name: "MacBook Pro 14\"", brand: "Apple", type: "desktop", year: 2025, w: 1512, h: 982, dpr: 2, notch: "none", frame: "macbook", wordmark: "MacBook Pro", ua: "" },
-  { id: "laptop", name: "Laptop 1366×768", brand: "Desktop", type: "desktop", year: 2025, w: 1366, h: 768, dpr: 1, notch: "none", frame: "laptop", ua: "" },
+  // Laptops
+  { id: "macbook-air-13", name: "MacBook Air 13\"", brand: "Apple", type: "laptop", year: 2025, w: 1280, h: 832, dpr: 2, notch: "none", frame: "macbook", wordmark: "MacBook Air", ua: "" },
+  { id: "macbook-pro-14", name: "MacBook Pro 14\"", brand: "Apple", type: "laptop", year: 2025, w: 1512, h: 982, dpr: 2, notch: "none", frame: "macbook", wordmark: "MacBook Pro", ua: "" },
+  { id: "laptop", name: "Laptop 1366×768", brand: "Generic", type: "laptop", year: 2025, w: 1366, h: 768, dpr: 1, notch: "none", frame: "laptop", ua: "" },
+  // Desktop reference sizes
   { id: "desktop-fhd", name: "Desktop 1920×1080", brand: "Desktop", type: "desktop", year: 2025, w: 1920, h: 1080, dpr: 1, notch: "none", frame: "desktop", ua: "" },
   { id: "desktop-1440", name: "Desktop 2560×1440", brand: "Desktop", type: "desktop", year: 2025, w: 2560, h: 1440, dpr: 1, notch: "none", frame: "desktop", ua: "" }
 ];
@@ -63,7 +64,7 @@ const PW_DEVICES = [
 function pwDeviceMeta(d) {
   const ua = (d && d.ua) || "";
   const type = (d && d.type) || "phone";
-  if (type === "desktop") return { platform: "", chPlatform: "", mobile: false, touch: false };
+  if (type === "desktop" || type === "laptop") return { platform: "", chPlatform: "", mobile: false, touch: false };
   if (/iPhone/i.test(ua)) return { platform: "iPhone", chPlatform: "iOS", mobile: true, touch: true };
   if (/iPad/i.test(ua) || (d && d.brand === "Apple" && type === "tablet")) {
     return { platform: "MacIntel", chPlatform: "macOS", mobile: false, touch: true };
@@ -88,6 +89,7 @@ function pwFrameFamily(d) {
   if (d.frame) return d.frame;
   if (d.type === "watch") return "watch";
   if (d.type === "tablet") return "tablet";
+  if (d.type === "laptop") return d.brand === "Apple" ? "macbook" : "laptop";
   if (d.type === "desktop") return d.brand === "Apple" ? "macbook" : "desktop";
   return d.brand === "Apple" ? "iphone" : "android";
 }

@@ -41,6 +41,8 @@ describe("device library", () => {
       { platform: "Linux armv8l", chPlatform: "Android", mobile: true, touch: true });
     assert.deepEqual(meta("galaxy-tab-s10"),
       { platform: "Linux armv8l", chPlatform: "Android", mobile: false, touch: true });
+    assert.deepEqual(meta("macbook-air-13"),
+      { platform: "", chPlatform: "", mobile: false, touch: false });
     assert.deepEqual(meta("desktop-fhd"),
       { platform: "", chPlatform: "", mobile: false, touch: false });
   });
@@ -64,6 +66,12 @@ describe("device library", () => {
     assert.equal(pwFrameFamily({ type: "phone", brand: "Custom" }), "android");
     assert.equal(pwFrameFamily({ type: "tablet", brand: "Custom" }), "tablet");
     assert.equal(pwFrameFamily({ type: "desktop", brand: "Apple" }), "macbook");
+    assert.equal(pwFrameFamily({ type: "laptop", brand: "Apple" }), "macbook");
+    assert.equal(pwFrameFamily({ type: "laptop", brand: "Custom" }), "laptop");
+    // MacBooks group under laptops in the picker, not desktops.
+    for (const id of ["macbook-air-13", "macbook-pro-14", "laptop"]) {
+      assert.equal(PW_DEVICES.find((d) => d.id === id).type, "laptop", `${id} type`);
+    }
   });
 });
 
@@ -157,16 +165,19 @@ describe("UI & packaging", () => {
       assert.ok(css.includes(`.frame-${family}`), `${family} frame styles`);
     }
     assert.ok(css.includes(".laptop-base"), "laptop wedge base");
+    // 1.0.0: light metallic rim + silver base so devices pop on charcoal.
+    assert.ok(css.includes("inset 0 0 0 2px #eef0f3"), "bright titanium rim");
+    assert.ok(css.includes("#c9ced6"), "silver laptop base");
     assert.ok(css.includes(".hw-crown"), "watch crown");
     assert.ok(css.includes(".wordmark"), "laptop wordmark");
     assert.ok(html.includes('id="shot-frame"'), "screenshot frame/screen toggle");
     assert.ok(js.includes('mode === "screen"'), "screen-only capture path");
-    assert.ok(js.includes("FRAME_RADIUS = { phone: 44, tablet: 26, watch: 34, desktop: 10 }"));
+    assert.ok(js.includes("FRAME_RADIUS = { phone: 44, tablet: 26, watch: 34, laptop: 10, desktop: 10 }"));
     assert.ok(!js.includes("}, 5000);"), "no blind 5s storage poll");
     assert.ok(js.includes("deleteCustomDevice"));
     assert.ok(html.includes('name="type"'));
     assert.ok(html.includes('id="nav-back"') && html.includes('id="nav-forward"'));
-    // Regressions caught during 0.3.0 review:
+    // Regressions verified across 0.3.0 & 1.0.0:
     assert.ok(js.includes("(offsetX * scale)"), "deviceEl left offset is scaled to .device-scaler space");
     assert.ok(js.includes("(offsetY * scale)"), "deviceEl top offset is scaled to .device-scaler space");
     assert.ok(js.includes('pane.landscape && family === "iphone"'), "landscape phone extra offsets reserved");
@@ -176,11 +187,33 @@ describe("UI & packaging", () => {
     assert.ok(delFn.includes("p.syncHardware()"), "deleting a custom device refreshes pane hardware");
   });
 
-  it("manifest and package.json are synced at MV3 0.3.0 and all files + icons exist", () => {
+  it("shows one device dropdown per slot, capped at 4, active highlighted", () => {
+    const html = read("simulator.html");
+    const css = read("simulator.css");
+    const js = read("simulator.js");
+    assert.ok(html.includes('id="device-slots"'), "slot container");
+    assert.ok(!html.includes('id="device-picker"'), "single active picker is gone");
+    assert.ok(html.includes('id="add-pane-hint"') && html.includes("Max 4 devices"),
+      "max-devices hint");
+    assert.ok(js.includes("const MAX_PANES = 4;"), "4-device cap");
+    assert.ok(js.includes("renderDeviceSlots"), "slot renderer");
+    assert.ok(js.includes("`Slot ${i + 1}`"), "slots are numbered");
+    assert.ok(js.includes("if (i > 0)"), "only slots beyond the first get a remove control");
+    assert.ok(js.includes("slot-remove") && js.includes("removePaneAt"), "slot remove");
+    assert.ok(js.includes("addBtn.disabled = atMax"), "Add disabled at max");
+    assert.ok(js.includes("changeSlotDevice"), "dropdown drives its own pane");
+    assert.ok(js.includes("setActivePane"), "clicking slot/pane activates it");
+    assert.ok(css.includes(".device-slot.active select"), "active slot red outline");
+    assert.ok(css.includes("border-color: var(--accent)"), "active outline uses KITT red");
+    // Saved-state migration unchanged: last device still restored/saved.
+    assert.ok(js.includes("pwLastDevice"), "last-device persistence kept");
+  });
+
+  it("manifest and package.json are synced at MV3 1.0.0 and all files + icons exist", () => {
     const manifest = JSON.parse(read("manifest.json"));
     const pkg = JSON.parse(read("package.json"));
     assert.equal(manifest.manifest_version, 3);
-    assert.equal(manifest.version, "0.3.0");
+    assert.equal(manifest.version, "1.0.0");
     assert.equal(pkg.version, manifest.version);
     assert.ok([...manifest.description].length <= 132, "CWS description <= 132 chars");
     for (const rel of [
