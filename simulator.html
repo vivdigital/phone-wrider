@@ -6,50 +6,95 @@
 <link rel="stylesheet" href="simulator.css">
 </head>
 <body>
-<header id="toolbar">
-  <div class="toolbar-group toolbar-nav">
-    <div class="brand"><span class="scanner" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Phone Wrider</div>
-    <form id="url-form">
-      <button type="button" id="nav-back" title="Back in active device" aria-label="Back">←</button>
-      <button type="button" id="nav-forward" title="Forward in active device" aria-label="Forward">→</button>
-      <button type="button" id="reload" title="Reload all devices" aria-label="Reload">↻</button>
-      <input id="url" type="text" placeholder="https://example.com" spellcheck="false" autocomplete="off" aria-label="URL">
-      <button type="submit" title="Load">Go</button>
-    </form>
+<aside id="panel" aria-label="Phone Wrider controls">
+  <div id="panel-head">
+    <div class="brand"><span class="scanner" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="brand-text">Phone Wrider</span></div>
+    <button id="panel-toggle" title="Expand controls" aria-label="Toggle control panel" aria-expanded="false">›</button>
   </div>
-  <div class="toolbar-group toolbar-devices">
-    <label class="ctl">Device
-      <select id="device-picker"></select>
-    </label>
-    <button id="add-pane" title="Add another device side by side">+ Device</button>
-    <button id="rotate" title="Rotate active device">⟳ Rotate</button>
-    <label class="ctl">Zoom
-      <select id="zoom">
-        <option value="fit" selected>Fit</option>
-        <option value="0.5">50%</option>
-        <option value="0.75">75%</option>
-        <option value="1">100%</option>
-      </select>
-    </label>
-    <label class="ctl check"><input type="checkbox" id="frame-toggle" checked> Frame</label>
-  </div>
-  <div class="toolbar-group toolbar-export">
-    <button id="screenshot" title="Transparent PNG of the active device">📸 PNG</button>
-    <div class="record-group">
-      <label class="ctl">Record
+
+  <nav id="panel-rail" aria-label="Control sections">
+    <button class="rail-btn" data-section="site" title="Site" aria-label="Site controls">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.9 5.7 3.9 9S14.5 18.4 12 21c-2.5-2.6-3.9-5.7-3.9-9S9.5 5.6 12 3z"/></svg>
+    </button>
+    <button class="rail-btn" data-section="device" title="Device" aria-label="Device controls">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 5h3"/></svg>
+    </button>
+    <button class="rail-btn" data-section="view" title="View" aria-label="View controls">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
+    </button>
+    <button class="rail-btn" data-section="capture" title="Capture" aria-label="Capture controls">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+    </button>
+    <button class="rail-btn" data-section="settings" title="Settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>
+    </button>
+  </nav>
+
+  <div id="panel-body">
+    <section class="panel-section" id="section-site">
+      <h2>Site</h2>
+      <form id="url-form">
+        <div class="nav-row">
+          <button type="button" id="nav-back" title="Back in active device" aria-label="Back">←</button>
+          <button type="button" id="nav-forward" title="Forward in active device" aria-label="Forward">→</button>
+          <button type="button" id="reload" title="Reload all devices" aria-label="Reload">↻</button>
+        </div>
+        <input id="url" type="text" placeholder="https://example.com" spellcheck="false" autocomplete="off" aria-label="URL">
+        <button type="submit" class="primary" title="Load">Go</button>
+      </form>
+    </section>
+
+    <section class="panel-section" id="section-device">
+      <h2>Device</h2>
+      <label class="ctl stack">Active device
+        <select id="device-picker"></select>
+      </label>
+      <button id="add-pane" title="Add another device side by side">+ Add device</button>
+      <button id="custom-device" title="Create or manage custom device sizes">Custom devices…</button>
+    </section>
+
+    <section class="panel-section" id="section-view">
+      <h2>View</h2>
+      <button id="rotate" title="Rotate active device">⟳ Rotate</button>
+      <label class="ctl stack">Zoom
+        <select id="zoom">
+          <option value="fit" selected>Fit</option>
+          <option value="0.5">50%</option>
+          <option value="0.75">75%</option>
+          <option value="1">100%</option>
+        </select>
+      </label>
+      <label class="ctl check"><input type="checkbox" id="frame-toggle" checked> Show device frame</label>
+    </section>
+
+    <section class="panel-section" id="section-capture">
+      <h2>Capture</h2>
+      <label class="ctl stack">Screenshot includes
+        <select id="shot-frame">
+          <option value="framed" selected>Device frame</option>
+          <option value="screen">Screen only</option>
+        </select>
+      </label>
+      <button id="screenshot" title="Transparent PNG of the active device">📸 Screenshot PNG</button>
+      <label class="ctl stack">Record format
         <select id="record-format">
           <option value="webm">WebM</option>
           <option value="mp4">MP4</option>
           <option value="gif">GIF</option>
         </select>
       </label>
-      <button id="record" title="Record the active device">● Rec</button>
-    </div>
-    <button id="custom-device" title="Create or manage custom device sizes">Custom…</button>
-  </div>
-</header>
+      <button id="record" title="Record the active device">● Record</button>
+    </section>
 
-<main id="stage"></main>
+    <section class="panel-section" id="section-settings">
+      <h2>Settings</h2>
+      <label class="ctl check"><input type="checkbox" id="glow-toggle" checked> Canvas glow</label>
+      <p class="hint">Panel state, canvas glow and screenshot mode are remembered. Everything runs locally; nothing leaves your machine.</p>
+    </section>
+  </div>
+</aside>
+
+<main id="stage"><div id="stage-row"></div></main>
 
 <dialog id="custom-dialog">
   <form method="dialog" id="custom-form">
