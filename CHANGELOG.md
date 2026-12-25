@@ -7,7 +7,30 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-12-25
+## [1.0.0] - 2026-12-25
+
+First official release. 🎄
+
+### Changed
+
+- Device controls are now one dropdown per simultaneous device slot
+  (Slot 1, Slot 2, …) instead of a single "Active device" picker, so it is
+  obvious which control drives which pane. "+ Add device" adds a slot
+  dropdown and pane; slots beyond the first have a × remove control. The
+  limit is 4 simultaneous devices — at 4, Add is disabled with a
+  "Max 4 devices" hint. Clicking a slot row or its pane makes it the
+  active device (red outline) for capture/rotate.
+- Frames are light metallic against the charcoal canvas: silver/titanium
+  rim with a bright edge line and visible side buttons on phones, tablets
+  and watch; MacBook and generic laptops get a silver aluminum lid edge and
+  silver wedge base (black inner bezel and wordmark kept); desktop monitor
+  and stand lightened to match. No device reads black-on-gray anymore.
+- MacBook Air/Pro and the generic laptop are grouped under "Apple laptops" /
+  "Generic laptops" in the device picker instead of "Apple desktops".
+  Custom devices can be created as type Laptop; saved devices and the
+  last-selected device are unaffected.
+
+## [0.3.0] - 2026-12-24
 
 ### Added
 

@@ -1,4 +1,6 @@
 // Phone Wrider simulator page.
+// 1.0.0: first official release — one device dropdown per slot (max 4),
+// active slot highlighted; light metallic frames; MacBooks under laptops.
 // 0.3.0: left folding control panel, devices centered on a lighter canvas,
 // realistic pure-CSS frames per family, screenshot frame/screen toggle.
 // Per-pane emulation, UA/Client-Hints spoofing and recording are unchanged
@@ -22,7 +24,7 @@ const FRAME_GEOM = {
   desktop: { pad: { t: 10, r: 10, b: 16, l: 10 }, extra: { t: 0, r: 0, b: 42, l: 0 }, radius: 12, screenRadius: 4 }
 };
 // Kept for the screenshot corner-radius contract from 0.2.x.
-const FRAME_RADIUS = { phone: 44, tablet: 26, watch: 34, desktop: 10 };
+const FRAME_RADIUS = { phone: 44, tablet: 26, watch: 34, laptop: 10, desktop: 10 };
 
 let customDevices = [];
 let panes = []; // {paneId, deviceId, landscape, el, iframe, scaler, deviceEl, ...}
@@ -30,6 +32,7 @@ let activePane = 0;
 let currentUrl = "";
 let lastSavedDevice = "";
 let paneSeq = 0;
+const MAX_PANES = 4;
 
 const allDevices = () => [...PW_DEVICES, ...customDevices];
 const deviceById = (id) => allDevices().find((d) => d.id === id) || PW_DEVICES[0];
@@ -59,12 +62,13 @@ function saveLastDevice(deviceId) {
   chrome.storage.local.set({ pwLastDevice: deviceId }).catch(() => {});
 }
 
-function buildPicker() {
-  const picker = $("#device-picker");
+function buildPickerOptions(picker) {
   picker.innerHTML = "";
   const groups = new Map();
   for (const d of allDevices()) {
-    const key = d.custom ? "Custom" : `${d.brand} ${d.type === "phone" ? "phones" : d.type + "s"}`;
+    const key = d.custom ? "Custom"
+      : d.brand === "Desktop" ? "Desktops"
+      : `${d.brand} ${d.type === "phone" ? "phones" : d.type + "s"}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(d);
   }
@@ -79,6 +83,95 @@ function buildPicker() {
     }
     picker.appendChild(group);
   }
+}
+
+// One dropdown per simultaneous device slot, so it is always obvious which
+// control drives which pane. The active slot (capture/rotate target) is
+// highlighted; clicking a slot row or its pane makes it active.
+let slotsForceRebuild = true;
+function buildPicker() {
+  // Device list changed (custom add/delete): rebuild slot options.
+  slotsForceRebuild = true;
+  renderDeviceSlots();
+}
+
+function setActivePane(index) {
+  if (index < 0 || index >= panes.length || index === activePane) return;
+  activePane = index;
+  renderAll();
+  sendConfig();
+}
+
+async function changeSlotDevice(pane, deviceId) {
+  activePane = panes.indexOf(pane);
+  pane.deviceId = deviceId;
+  pane.syncHardware();
+  renderAll();
+  await sendConfig();
+  replacePaneIframe(pane);
+  if (currentUrl) pane.iframe.src = currentUrl; // re-request with new UA
+}
+
+function removePaneAt(index) {
+  if (panes.length === 1) { toast("Keep at least one device."); return; }
+  const [pane] = panes.splice(index, 1);
+  pane.el.remove();
+  activePane = Math.max(0, Math.min(activePane, panes.length - 1));
+  renderAll();
+  sendConfig();
+}
+
+function renderDeviceSlots() {
+  const container = $("#device-slots");
+  if (!container) return;
+  const rows = container.querySelectorAll(".device-slot");
+  if (slotsForceRebuild || rows.length !== panes.length) {
+    slotsForceRebuild = false;
+    container.innerHTML = "";
+    panes.forEach((pane, i) => {
+      const row = document.createElement("div");
+      row.className = "device-slot";
+      const label = document.createElement("label");
+      label.className = "ctl stack";
+      label.textContent = `Slot ${i + 1}`;
+      const select = document.createElement("select");
+      select.className = "slot-picker";
+      select.setAttribute("aria-label", `Device for slot ${i + 1}`);
+      buildPickerOptions(select);
+      select.value = pane.deviceId;
+      select.addEventListener("change", () => changeSlotDevice(pane, select.value));
+      label.appendChild(select);
+      row.appendChild(label);
+      if (i > 0) {
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "slot-remove";
+        remove.textContent = "×";
+        remove.title = `Remove slot ${i + 1}`;
+        remove.setAttribute("aria-label", `Remove slot ${i + 1}`);
+        remove.addEventListener("click", () => removePaneAt(panes.indexOf(pane)));
+        row.appendChild(remove);
+      }
+      row.addEventListener("pointerdown", (e) => {
+        if (!e.target.closest(".slot-remove")) setActivePane(panes.indexOf(pane));
+      });
+      container.appendChild(row);
+    });
+  }
+  // Sync values/active highlight without rebuilding (keeps focus and any
+  // open dropdown intact during resize/zoom re-renders).
+  container.querySelectorAll(".device-slot").forEach((row, i) => {
+    row.classList.toggle("active", i === activePane);
+    const select = row.querySelector(".slot-picker");
+    if (select && panes[i] && select.value !== panes[i].deviceId) {
+      select.value = panes[i].deviceId;
+    }
+  });
+  const addBtn = $("#add-pane");
+  const atMax = panes.length >= MAX_PANES;
+  addBtn.disabled = atMax;
+  addBtn.title = atMax ? "Max 4 devices" : "Add another device side by side";
+  $("#add-pane-hint").hidden = !atMax;
 }
 
 function renderCustomList() {
@@ -116,7 +209,6 @@ async function deleteCustomDevice(id) {
   for (const p of panes) {
     if (p.deviceId === id) {
       p.deviceId = "iphone-17-pro";
-      p.syncHardware();
       changed = true;
     }
   }
@@ -171,28 +263,21 @@ function paneConfig(pane) {
 }
 
 // Outer (framed) size of a pane before scaling, including hardware extras.
-// Laptop bases are wider than the lid, so reserve their overhang too;
-// landscape phones move side buttons to the top/bottom edges.
+// Laptop bases are wider than the lid, so reserve their overhang too.
 function frameOuter(pane) {
   const d = deviceById(pane.deviceId);
   const { w, h } = paneDims(pane);
   const framed = $("#frame-toggle").checked;
-  if (!framed) return { w, h, geom: null, extra: null, family: pwFrameFamily(d), baseOverhang: 0 };
+  if (!framed) return { w, h, geom: null, family: pwFrameFamily(d) };
   const family = pwFrameFamily(d);
   const geom = FRAME_GEOM[family] || FRAME_GEOM.android;
-  const extra = pane.landscape && family === "iphone"
-    ? { t: 4, r: 0, b: 4, l: 0 }
-    : pane.landscape && family === "android"
-      ? { t: 4, r: 0, b: 0, l: 0 }
-      : geom.extra;
   const lidW = w + geom.pad.l + geom.pad.r;
   const baseOverhang = family === "macbook" ? lidW * 0.045
     : family === "laptop" ? lidW * 0.03 : 0;
   return {
-    w: lidW + extra.l + extra.r + baseOverhang * 2,
-    h: h + geom.pad.t + geom.pad.b + extra.t + extra.b,
+    w: lidW + geom.extra.l + geom.extra.r + baseOverhang * 2,
+    h: h + geom.pad.t + geom.pad.b + geom.extra.t + geom.extra.b,
     geom,
-    extra,
     family,
     baseOverhang
   };
@@ -204,26 +289,24 @@ function renderPane(pane) {
   const framed = $("#frame-toggle").checked;
   const outer = frameOuter(pane);
   const zoomVal = $("#zoom").value;
-  // Fit: share the stage width (minus horizontal padding and inter-pane gaps)
-  // across panes, and keep the whole framed device + header inside stage height.
-  const stageAvailW = Math.max(120, stage.clientWidth - 56 - Math.max(0, panes.length - 1) * 36);
+  // Fit: share the stage width across panes, keep the whole framed device
+  // (plus its header) inside the stage height.
   let scale = zoomVal === "fit"
     ? Math.min(1,
         (stage.clientHeight - 110) / outer.h,
-        (stageAvailW / panes.length) / outer.w)
+        ((stage.clientWidth - 56) / panes.length - 36) / outer.w)
     : parseFloat(zoomVal);
   scale = Math.max(0.08, scale);
 
   pane.scaler.style.width = outer.w * scale + "px";
   pane.scaler.style.height = outer.h * scale + "px";
   const geom = outer.geom;
-  const offsetX = framed ? outer.extra.l + outer.baseOverhang : 0;
-  const offsetY = framed ? outer.extra.t : 0;
+  const offsetX = framed ? geom.extra.l + outer.baseOverhang : 0;
+  const offsetY = framed ? geom.extra.t : 0;
   pane.deviceEl.className =
     `device ${d.type} frame-${outer.family}${pane.landscape ? " landscape" : ""}${framed ? "" : " no-frame"}`;
-  // left/top are in parent (.device-scaler) coordinates and are not scaled by transform.
-  pane.deviceEl.style.left = (offsetX * scale) + "px";
-  pane.deviceEl.style.top = (offsetY * scale) + "px";
+  pane.deviceEl.style.left = offsetX + "px";
+  pane.deviceEl.style.top = offsetY + "px";
   pane.deviceEl.style.transform = `scale(${scale})`;
   if (framed) {
     pane.deviceEl.style.padding =
@@ -252,11 +335,9 @@ function renderAll() {
     pane.el.classList.toggle("active", i === activePane);
     renderPane(pane);
   });
+  renderDeviceSlots();
   const active = panes[activePane];
-  if (active) {
-    $("#device-picker").value = active.deviceId;
-    saveLastDevice(active.deviceId);
-  }
+  if (active) saveLastDevice(active.deviceId);
 }
 
 async function sendConfig() {
@@ -277,7 +358,7 @@ async function sendConfig() {
 }
 
 async function addPane(deviceId, opts = {}) {
-  if (panes.length >= 4) { toast("Four devices side by side is the max."); return null; }
+  if (panes.length >= MAX_PANES) { toast("Max 4 devices."); return null; }
   const paneId = "pw-pane-" + (++paneSeq);
   const initName = encodePaneName({ paneId, deviceId, landscape: false });
   const el = document.createElement("section");
@@ -346,14 +427,7 @@ async function addPane(deviceId, opts = {}) {
   };
   pane.syncHardware();
   const index = () => panes.indexOf(pane);
-  el.addEventListener("pointerdown", () => {
-    const idx = index();
-    if (idx !== -1 && idx !== activePane) {
-      activePane = idx;
-      renderAll();
-      sendConfig();
-    }
-  });
+  el.addEventListener("pointerdown", () => setActivePane(index()));
   el.querySelector(".pane-rotate").addEventListener("click", () => {
     pane.landscape = !pane.landscape;
     activePane = index();
@@ -361,14 +435,7 @@ async function addPane(deviceId, opts = {}) {
     sendConfig();
   });
   el.querySelector(".pane-shot").addEventListener("click", () => screenshot(pane));
-  el.querySelector(".pane-close").addEventListener("click", () => {
-    if (panes.length === 1) { toast("Keep at least one device."); return; }
-    panes.splice(index(), 1);
-    el.remove();
-    activePane = Math.max(0, Math.min(activePane, panes.length - 1));
-    renderAll();
-    sendConfig();
-  });
+  el.querySelector(".pane-close").addEventListener("click", () => removePaneAt(index()));
   panes.push(pane);
   if (opts.activate) activePane = panes.length - 1;
   renderAll();
@@ -418,13 +485,12 @@ async function capturePaneCanvas(pane, mode) {
   const ctx = canvas.getContext("2d");
   const d = deviceById(pane.deviceId);
   const geom = FRAME_GEOM[pwFrameFamily(d)] || FRAME_GEOM.android;
-  // Laptop/desktop/watch captures keep their base/stand/band silhouette
-  // unclipped; phone/tablet families clip to the frame (or screen) radius.
-  const family = pwFrameFamily(d);
+  // Laptop/desktop captures keep their base/stand silhouette unclipped;
+  // rounded families clip to the frame (or screen) radius.
   const radius = !framed ? 0
     : screenOnly ? geom.screenRadius * pane.scale * ratio
-    : (family === "macbook" || family === "laptop" ||
-       family === "desktop" || family === "watch")
+    : (pwFrameFamily(d) === "macbook" || pwFrameFamily(d) === "laptop" ||
+       pwFrameFamily(d) === "desktop")
       ? 0
       : Math.max(frameRadiusForType(d.type), geom.radius) * pane.scale * ratio;
   if (radius > 0) {
@@ -566,9 +632,6 @@ function setPanelExpanded(expanded, focusSection) {
 $("#panel-toggle").addEventListener("click", () => {
   setPanelExpanded(!document.body.classList.contains("panel-expanded"));
 });
-$("#panel").addEventListener("transitionend", (e) => {
-  if (e.target === $("#panel") && e.propertyName === "width") renderAll();
-});
 document.querySelectorAll(".rail-btn").forEach((btn) => {
   btn.addEventListener("click", () => setPanelExpanded(true, btn.dataset.section));
 });
@@ -590,15 +653,6 @@ $("#nav-back").addEventListener("click", () => {
 $("#nav-forward").addEventListener("click", () => {
   const pane = panes[activePane];
   if (pane) chrome.runtime.sendMessage({ type: "pw-history", paneId: pane.paneId, dir: "forward" }).catch(() => {});
-});
-$("#device-picker").addEventListener("change", async (e) => {
-  const pane = panes[activePane];
-  pane.deviceId = e.target.value;
-  pane.syncHardware();
-  renderAll();
-  await sendConfig();
-  replacePaneIframe(pane);
-  if (currentUrl) pane.iframe.src = currentUrl; // re-request with new UA
 });
 $("#add-pane").addEventListener("click", async () => {
   const current = panes[activePane].deviceId;
@@ -636,7 +690,7 @@ $("#custom-device").addEventListener("click", () => {
 $("#custom-form").addEventListener("submit", async (e) => {
   if (e.submitter?.value !== "save") return;
   const data = new FormData(e.target);
-  const type = ["phone", "tablet", "watch", "desktop"].includes(String(data.get("type")))
+  const type = ["phone", "tablet", "watch", "laptop", "desktop"].includes(String(data.get("type")))
     ? String(data.get("type"))
     : "phone";
   const device = {
@@ -672,10 +726,9 @@ $("#custom-form").addEventListener("submit", async (e) => {
   ]);
   customDevices = stored.pwCustomDevices || [];
   lastSavedDevice = stored.pwLastDevice || "";
-  const panelExpanded = stored.pwPanelExpanded !== false;
-  document.body.classList.toggle("panel-expanded", panelExpanded);
-  $("#panel-toggle").setAttribute("aria-expanded", String(panelExpanded));
-  $("#panel-toggle").title = panelExpanded ? "Collapse controls" : "Expand controls";
+  document.body.classList.toggle("panel-expanded", stored.pwPanelExpanded !== false);
+  $("#panel-toggle").setAttribute("aria-expanded",
+    String(document.body.classList.contains("panel-expanded")));
   const glow = stored.pwCanvasGlow !== false;
   document.body.classList.toggle("glow", glow);
   $("#glow-toggle").checked = glow;
