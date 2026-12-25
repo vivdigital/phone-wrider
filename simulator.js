@@ -1,4 +1,5 @@
 // Phone Wrider simulator page.
+// 1.1.0: per-device Back/Forward/Reload button bar on each pane; muted crimson Go.
 // 1.0.0: first official release — one device dropdown per slot (max 4),
 // active slot highlighted; light metallic frames; MacBooks under laptops.
 // 0.3.0: left folding control panel, devices centered on a lighter canvas,
@@ -109,7 +110,7 @@ async function changeSlotDevice(pane, deviceId) {
   renderAll();
   await sendConfig();
   replacePaneIframe(pane);
-  if (currentUrl) pane.iframe.src = currentUrl; // re-request with new UA
+  if (currentUrl) { pane.url = currentUrl; pane.iframe.src = currentUrl; } // re-request with new UA
 }
 
 function removePaneAt(index) {
@@ -218,7 +219,7 @@ async function deleteCustomDevice(id) {
   if (changed) {
     for (const p of panes) {
       replacePaneIframe(p);
-      if (currentUrl) p.iframe.src = currentUrl;
+      if (currentUrl) { p.url = currentUrl; p.iframe.src = currentUrl; }
     }
   }
   toast(`Deleted "${removed.name}".`);
@@ -367,6 +368,24 @@ async function sendConfig() {
   } catch (e) { /* background unavailable */ }
 }
 
+// Each pane's button bar controls only that pane, regardless of which
+// slot is active. Reload falls back to resetting this pane's iframe if the
+// background cannot reach its frame (e.g. a restricted page).
+async function navigatePane(pane, dir) {
+  try {
+    const res = await chrome.runtime.sendMessage({
+      type: "pw-history", paneId: pane.paneId, dir
+    });
+    if (res && res.ok) return;
+    throw new Error((res && res.error) || "frame not reachable");
+  } catch (e) {
+    if (dir === "reload" && (pane.url || currentUrl)) {
+      pane.url = pane.url || currentUrl;
+      pane.iframe.src = pane.url;
+    }
+  }
+}
+
 async function addPane(deviceId, opts = {}) {
   if (panes.length >= MAX_PANES) { toast("Max 4 devices."); return null; }
   const paneId = "pw-pane-" + (++paneSeq);
@@ -375,10 +394,17 @@ async function addPane(deviceId, opts = {}) {
   el.className = "pane";
   el.innerHTML = `
     <div class="pane-head">
-      <span class="name"></span><span class="meta"></span>
-      <button class="pane-rotate" title="Rotate">⟳</button>
-      <button class="pane-shot" title="Screenshot this device">📸</button>
-      <button class="pane-close" title="Remove">✕</button>
+      <div class="pane-title"><span class="name"></span><span class="meta"></span></div>
+      <div class="pane-nav" role="group" aria-label="Page navigation for this device">
+        <button type="button" class="pane-back" title="Back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button type="button" class="pane-forward" title="Forward" aria-label="Forward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+        <button type="button" class="pane-reload" title="Reload page" aria-label="Reload page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 3v5h-5"/></svg></button>
+      </div>
+      <div class="pane-actions">
+        <button type="button" class="pane-rotate" title="Rotate device" aria-label="Rotate device"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M18.5 7.5A8 8 0 0 1 20 13"/><path d="M20.2 9.8 20 13.2l-3.2-1"/></svg></button>
+        <button type="button" class="pane-shot" title="Screenshot this device" aria-label="Screenshot this device">📸</button>
+        <button type="button" class="pane-close" title="Remove device" aria-label="Remove device">✕</button>
+      </div>
     </div>
     <div class="device-scaler">
       <div class="device">
@@ -415,7 +441,8 @@ async function addPane(deviceId, opts = {}) {
     nameEl: el.querySelector(".name"),
     metaEl: el.querySelector(".meta"),
     scale: 1,
-    outer: null
+    outer: null,
+    url: ""
   };
   // Show only the hardware that belongs to this pane's frame family.
   pane.syncHardware = () => {
@@ -438,6 +465,9 @@ async function addPane(deviceId, opts = {}) {
   pane.syncHardware();
   const index = () => panes.indexOf(pane);
   el.addEventListener("pointerdown", () => setActivePane(index()));
+  el.querySelector(".pane-back").addEventListener("click", () => navigatePane(pane, "back"));
+  el.querySelector(".pane-forward").addEventListener("click", () => navigatePane(pane, "forward"));
+  el.querySelector(".pane-reload").addEventListener("click", () => navigatePane(pane, "reload"));
   el.querySelector(".pane-rotate").addEventListener("click", () => {
     pane.landscape = !pane.landscape;
     activePane = index();
@@ -451,6 +481,7 @@ async function addPane(deviceId, opts = {}) {
   renderAll();
   if (currentUrl && !opts.deferLoad) {
     await sendConfig();
+    pane.url = currentUrl;
     pane.iframe.src = currentUrl;
   }
   return pane;
@@ -462,7 +493,7 @@ async function loadUrl(raw) {
   currentUrl = url;
   $("#url").value = url;
   await sendConfig();
-  for (const pane of panes) pane.iframe.src = url;
+  for (const pane of panes) { pane.url = url; pane.iframe.src = url; }
   history.replaceState(null, "", `?url=${encodeURIComponent(url)}`);
 }
 
@@ -659,15 +690,6 @@ $("#shot-frame").addEventListener("change", (e) => {
 
 // ---------- wiring ----------
 $("#url-form").addEventListener("submit", (e) => { e.preventDefault(); loadUrl($("#url").value); });
-$("#reload").addEventListener("click", () => { if (currentUrl) loadUrl(currentUrl); });
-$("#nav-back").addEventListener("click", () => {
-  const pane = panes[activePane];
-  if (pane) chrome.runtime.sendMessage({ type: "pw-history", paneId: pane.paneId, dir: "back" }).catch(() => {});
-});
-$("#nav-forward").addEventListener("click", () => {
-  const pane = panes[activePane];
-  if (pane) chrome.runtime.sendMessage({ type: "pw-history", paneId: pane.paneId, dir: "forward" }).catch(() => {});
-});
 $("#add-pane").addEventListener("click", async () => {
   const current = panes[activePane].deviceId;
   const next = PW_DEVICES.find((d) => d.id !== current && !panes.some((p) => p.deviceId === d.id));
@@ -687,6 +709,8 @@ window.addEventListener("resize", renderAll);
 // Sync URL bar when the active device frame navigates to a new URL.
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg && msg.type === "pw-navigated" && msg.url) {
+    const navigated = panes.find((p) => p.paneId === msg.paneId);
+    if (navigated) navigated.url = msg.url;
     const active = panes[activePane];
     if (active && (!msg.paneId || msg.paneId === active.paneId)) {
       currentUrl = msg.url;
@@ -730,7 +754,7 @@ $("#custom-form").addEventListener("submit", async (e) => {
   renderAll();
   await sendConfig();
   replacePaneIframe(pane);
-  if (currentUrl) pane.iframe.src = currentUrl;
+  if (currentUrl) { pane.url = currentUrl; pane.iframe.src = currentUrl; }
   toast(`Custom device "${device.name}" saved.`);
 });
 
