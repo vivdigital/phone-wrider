@@ -1,6 +1,8 @@
-/* Phone Wrider 0.3.0 — left folding panel, centered stage, CSS device frames.
-   Palette keeps the Wrider Obsidian tokens; the stage canvas is a mid
-   charcoal, lighter than the near-black device frames, so devices pop. */
+/* Phone Wrider 1.0.0 — left folding panel, centered stage, CSS device frames.
+   Palette keeps the Wrider Obsidian tokens. Hardware is light
+   metallic (silver/titanium rim, silver laptop base) against the charcoal
+   canvas, with the black bezel kept inside the rim, so no device reads
+   black-on-gray. */
 :root {
   --bg: #121212;
   --canvas: #2b2b2e;
@@ -105,6 +107,17 @@ button.recording { background: var(--accent); color: #121212; border-color: var(
 .ctl.stack { flex-direction: column; align-items: stretch; gap: 4px; margin-bottom: 8px; }
 .ctl.stack select { width: 100%; }
 .ctl.check { margin: 4px 0 10px; cursor: pointer; }
+/* one dropdown per device slot; active slot highlighted */
+.device-slot { display: flex; gap: 6px; align-items: flex-end; }
+.device-slot .ctl.stack { flex: 1; min-width: 0; }
+.device-slot.active .ctl { color: var(--text); }
+.device-slot.active select {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.slot-remove { flex: none; width: 34px; margin-bottom: 8px; padding: 7px 0; }
+#add-pane:disabled { opacity: .45; cursor: not-allowed; }
+#add-pane:disabled:hover { background: var(--panel-2); border-color: var(--border); }
 
 /* ---------- centered stage ---------- */
 #stage {
@@ -133,20 +146,24 @@ body.glow #stage {
 .device-scaler { position: relative; flex: none; }
 .device {
   position: absolute; top: 0; left: 0; transform-origin: top left;
-  background: linear-gradient(145deg, #3a3d42, #101114 18%, #050607 82%, #2c2f34);
+  background: linear-gradient(145deg, #17181b, #050607 30%, #000 75%, #101114);
   box-shadow:
     0 30px 70px rgba(0,0,0,.65),
     0 8px 22px rgba(0,0,0,.55),
-    inset 0 0 0 1.5px rgba(255,255,255,.14),
-    inset 0 0 0 4px #000;
+    0 0 0 1px rgba(235,238,242,.45),
+    inset 0 0 0 2px #eef0f3,
+    inset 0 0 0 4.5px #b7bdc6,
+    inset 0 0 0 5.5px #5f656e;
 }
 body.glow .device {
   box-shadow:
     0 34px 80px rgba(0,0,0,.7),
     0 10px 26px rgba(0,0,0,.55),
-    0 0 90px rgba(255,255,255,.07),
-    inset 0 0 0 1.5px rgba(255,255,255,.14),
-    inset 0 0 0 4px #000;
+    0 0 90px rgba(255,255,255,.10),
+    0 0 0 1px rgba(235,238,242,.5),
+    inset 0 0 0 2px #eef0f3,
+    inset 0 0 0 4.5px #b7bdc6,
+    inset 0 0 0 5.5px #5f656e;
 }
 .screen { position: relative; overflow: hidden; background: #fff; }
 .screen iframe { border: 0; display: block; background: #fff; }
@@ -162,7 +179,8 @@ body.glow .device {
 /* hardware bits shared by families */
 .hw { position: absolute; pointer-events: none; z-index: 3; }
 .hw-btn {
-  background: linear-gradient(90deg, #55595f, #232529 55%, #45494f);
+  background: linear-gradient(90deg, #d9dde2, #8f959e 55%, #c9ced5);
+  box-shadow: 0 0 0 .5px rgba(20,22,26,.55);
   border-radius: 2px;
 }
 .hw-cam {
@@ -202,7 +220,10 @@ body.glow .device {
 
 /* Galaxy / Pixel / other Android phones */
 .device.frame-android { border-radius: 38px; padding: 10px;
-  background: linear-gradient(150deg, #2e3138, #0b0c0e 20%, #050607 80%, #24272d); }
+  box-shadow:
+    0 30px 70px rgba(0,0,0,.65), 0 8px 22px rgba(0,0,0,.55),
+    0 0 0 1px rgba(220,225,232,.4),
+    inset 0 0 0 2px #dde1e7, inset 0 0 0 4.5px #9aa1ab, inset 0 0 0 5.5px #4c525a; }
 .device.frame-android .screen { border-radius: 29px; }
 .frame-android .hw-vol-up { right: -3px; top: 21%; width: 3px; height: 74px; }
 .frame-android .hw-power { right: -3px; top: 31.5%; width: 3px; height: 44px; }
@@ -217,17 +238,21 @@ body.glow .device {
 
 /* Watch: rounded case, crown, side button, band stubs */
 .device.frame-watch { border-radius: 38% / 32%; padding: 11px;
-  background: linear-gradient(150deg, #43474e, #141518 22%, #060708 78%, #31353c); }
+  box-shadow:
+    0 30px 70px rgba(0,0,0,.65), 0 8px 22px rgba(0,0,0,.55),
+    0 0 0 1px rgba(235,238,242,.45),
+    inset 0 0 0 2.5px #f0f1f4, inset 0 0 0 6px #bcc2cb, inset 0 0 0 7px #646a73; }
 .device.frame-watch .screen { border-radius: 31% / 26%; }
 .frame-watch .hw-crown {
   right: -7px; top: 24%; width: 8px; height: 30px; border-radius: 3px;
-  background: repeating-linear-gradient(180deg, #6a6f77 0 2px, #26292e 2px 4px);
+  background: repeating-linear-gradient(180deg, #e3e6ea 0 2px, #7c828b 2px 4px);
   box-shadow: 1px 1px 3px rgba(0,0,0,.6);
 }
 .frame-watch .hw-power { right: -4px; top: 44%; width: 4px; height: 52px; border-radius: 2px; }
 .band {
   position: absolute; left: 50%; transform: translateX(-50%); width: 52%; height: 34px;
-  background: linear-gradient(90deg, #17181b, #26282d 30%, #1b1c20 70%, #121317);
+  background: linear-gradient(90deg, #2e3238, #484e57 30%, #363c44 70%, #262a30);
+  box-shadow: inset 0 0 0 1px rgba(220,225,232,.25);
   z-index: -1; pointer-events: none;
 }
 .band-top { top: -30px; border-radius: 10px 10px 0 0; }
@@ -236,8 +261,7 @@ body.glow .device {
 /* Laptops: lid + hinge + wedge base */
 .device.frame-macbook, .device.frame-laptop { border-radius: 20px 20px 6px 6px; }
 .device.frame-macbook { padding: 14px 14px 30px; }
-.device.frame-laptop { padding: 13px 13px 24px;
-  background: linear-gradient(160deg, #26282c, #0c0d0f 22%, #060708 82%, #1d1f23); }
+.device.frame-laptop { padding: 13px 13px 24px; }
 .device.frame-macbook .screen, .device.frame-laptop .screen { border-radius: 8px 8px 2px 2px; }
 .frame-macbook .hw-cam, .frame-laptop .hw-cam { top: 3px; left: 50%; transform: translateX(-50%); width: 7px; height: 7px; }
 .wordmark {
@@ -245,27 +269,28 @@ body.glow .device {
   color: #8e9299; font-size: 13px; font-weight: 500; letter-spacing: .02em;
   pointer-events: none;
 }
-.frame-laptop .wordmark { font-size: 11px; color: #6f737a; bottom: 5px; }
+.frame-laptop .wordmark { font-size: 11px; color: #9aa0a8; bottom: 5px; }
 .laptop-base {
   position: absolute; left: -4.5%; right: -4.5%; bottom: -19px; height: 19px;
   pointer-events: none; z-index: 1;
-  background: linear-gradient(180deg, #4a4e55 0, #2a2d32 34%, #141518 78%, #050607 100%);
+  background: linear-gradient(180deg, #eef0f3 0, #c9ced6 30%, #9aa1ab 68%, #767d87 100%);
   border-radius: 3px 3px 14px 14px / 3px 3px 10px 10px;
-  box-shadow: 0 16px 30px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.28);
+  box-shadow: 0 16px 30px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.85),
+    inset 0 -1px 0 rgba(30,33,38,.45);
 }
 .laptop-base::before { /* hinge shadow under the lid */
   content: ""; position: absolute; left: 6%; right: 6%; top: 0; height: 5px;
-  background: linear-gradient(180deg, rgba(0,0,0,.75), transparent);
+  background: linear-gradient(180deg, rgba(25,28,33,.55), transparent);
   border-radius: 0 0 8px 8px;
 }
 .laptop-base::after { /* thumb notch */
   content: ""; position: absolute; left: 50%; top: 0; transform: translateX(-50%);
   width: 15%; height: 6px; border-radius: 0 0 10px 10px;
-  background: linear-gradient(180deg, #101114, #23262b);
-  box-shadow: inset 0 -1px 0 rgba(255,255,255,.12);
+  background: linear-gradient(180deg, #7d848e, #a7adb6);
+  box-shadow: inset 0 1px 2px rgba(25,28,33,.5), inset 0 -1px 0 rgba(255,255,255,.5);
 }
 .frame-laptop .laptop-base { left: -3%; right: -3%; bottom: -15px; height: 15px;
-  background: linear-gradient(180deg, #33363c 0, #1c1e22 40%, #0a0b0d 100%); }
+  background: linear-gradient(180deg, #dde1e7 0, #aeb5bf 42%, #7d848e 100%); }
 
 /* Desktop monitor: bezel + stand */
 .device.frame-desktop { border-radius: 12px; padding: 10px 10px 16px; }
@@ -273,10 +298,10 @@ body.glow .device {
 .frame-desktop .hw-cam { top: 2px; left: 50%; transform: translateX(-50%); width: 6px; height: 6px; }
 .stand { position: absolute; left: 50%; transform: translateX(-50%); bottom: -34px;
   width: 9%; height: 34px; pointer-events: none;
-  background: linear-gradient(90deg, #101114, #2c2f34 50%, #0c0d0f); }
+  background: linear-gradient(90deg, #6d747e, #c3c9d1 50%, #5f656e); }
 .stand::after { content: ""; position: absolute; left: 50%; bottom: -6px;
   transform: translateX(-50%); width: 340%; height: 7px; border-radius: 4px;
-  background: linear-gradient(180deg, #3a3e45, #141518);
+  background: linear-gradient(180deg, #d5d9df, #878e98);
   box-shadow: 0 10px 18px rgba(0,0,0,.5); }
 
 /* landscape phones: buttons ride the long edges */

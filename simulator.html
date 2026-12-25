@@ -46,10 +46,9 @@
 
     <section class="panel-section" id="section-device">
       <h2>Device</h2>
-      <label class="ctl stack">Active device
-        <select id="device-picker"></select>
-      </label>
+      <div id="device-slots"></div>
       <button id="add-pane" title="Add another device side by side">+ Add device</button>
+      <p id="add-pane-hint" class="hint" hidden>Max 4 devices</p>
       <button id="custom-device" title="Create or manage custom device sizes">Custom devices…</button>
     </section>
 
@@ -105,6 +104,7 @@
         <option value="phone" selected>Phone</option>
         <option value="tablet">Tablet</option>
         <option value="watch">Watch</option>
+        <option value="laptop">Laptop</option>
         <option value="desktop">Desktop</option>
       </select>
     </label>

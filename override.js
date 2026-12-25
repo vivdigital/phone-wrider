@@ -49,7 +49,7 @@
       },
       toJSON: () => ({ brands, mobile, platform })
     });
-  } else if (c.type === "desktop" && navigator.userAgentData) {
+  } else if ((c.type === "desktop" || c.type === "laptop") && navigator.userAgentData) {
     const orig = navigator.userAgentData;
     def(navigator, "userAgentData", {
       brands: orig.brands || [], mobile: false, platform: orig.platform || "",
