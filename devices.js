@@ -51,42 +51,47 @@ const PW_DEVICES = [
   { id: "apple-watch-ultra", name: "Apple Watch Ultra", brand: "Apple", type: "watch", year: 2025, w: 205, h: 251, dpr: 2, notch: "none", ua: IOS_UA() },
   { id: "apple-watch", name: "Apple Watch 46mm", brand: "Apple", type: "watch", year: 2025, w: 198, h: 242, dpr: 2, notch: "none", ua: IOS_UA() },
   { id: "galaxy-watch", name: "Galaxy Watch", brand: "Samsung", type: "watch", year: 2025, w: 192, h: 192, dpr: 2, notch: "none", ua: ANDROID_UA("SM-L330", "15") },
-  // Desktop reference sizes
-  { id: "laptop", name: "Laptop 1366×768", brand: "Desktop", type: "desktop", year: 2025, w: 1366, h: 768, dpr: 1, notch: "none", ua: "" },
-  { id: "desktop-fhd", name: "Desktop 1920×1080", brand: "Desktop", type: "desktop", year: 2025, w: 1920, h: 1080, dpr: 1, notch: "none", ua: "" },
-  { id: "desktop-1440", name: "Desktop 2560×1440", brand: "Desktop", type: "desktop", year: 2025, w: 2560, h: 1440, dpr: 1, notch: "none", ua: "" }
+  // Laptops & desktop reference sizes
+  { id: "macbook-air-13", name: "MacBook Air 13\"", brand: "Apple", type: "desktop", year: 2025, w: 1280, h: 832, dpr: 2, notch: "none", frame: "macbook", wordmark: "MacBook Air", ua: "" },
+  { id: "macbook-pro-14", name: "MacBook Pro 14\"", brand: "Apple", type: "desktop", year: 2025, w: 1512, h: 982, dpr: 2, notch: "none", frame: "macbook", wordmark: "MacBook Pro", ua: "" },
+  { id: "laptop", name: "Laptop 1366×768", brand: "Desktop", type: "desktop", year: 2025, w: 1366, h: 768, dpr: 1, notch: "none", frame: "laptop", ua: "" },
+  { id: "desktop-fhd", name: "Desktop 1920×1080", brand: "Desktop", type: "desktop", year: 2025, w: 1920, h: 1080, dpr: 1, notch: "none", frame: "desktop", ua: "" },
+  { id: "desktop-1440", name: "Desktop 2560×1440", brand: "Desktop", type: "desktop", year: 2025, w: 2560, h: 1440, dpr: 1, notch: "none", frame: "desktop", ua: "" }
 ];
 
 // Derive platform, Client Hint platform, mobile flag, and touch capability from a device entry.
 function pwDeviceMeta(d) {
   const ua = (d && d.ua) || "";
   const type = (d && d.type) || "phone";
-  const isDesktop = type === "desktop";
-  if (isDesktop) {
-    return { platform: "", chPlatform: "", mobile: false, touch: false };
-  }
-  if (/iPhone/i.test(ua)) {
-    return { platform: "iPhone", chPlatform: "iOS", mobile: true, touch: true };
-  }
+  if (type === "desktop") return { platform: "", chPlatform: "", mobile: false, touch: false };
+  if (/iPhone/i.test(ua)) return { platform: "iPhone", chPlatform: "iOS", mobile: true, touch: true };
   if (/iPad/i.test(ua) || (d && d.brand === "Apple" && type === "tablet")) {
     return { platform: "MacIntel", chPlatform: "macOS", mobile: false, touch: true };
   }
   if (/Android/i.test(ua)) {
-    return {
-      platform: "Linux armv8l",
-      chPlatform: "Android",
-      mobile: type !== "tablet",
-      touch: true
-    };
+    return { platform: "Linux armv8l", chPlatform: "Android", mobile: type !== "tablet", touch: true };
   }
+  const handheld = type === "phone" || type === "watch";
   return {
-    platform: type === "phone" || type === "watch" ? "Linux armv8l" : "",
-    chPlatform: type === "phone" || type === "watch" ? "Android" : "",
-    mobile: type === "phone" || type === "watch",
+    platform: handheld ? "Linux armv8l" : "",
+    chPlatform: handheld ? "Android" : "",
+    mobile: handheld,
     touch: true
   };
 }
 
+// Which pure-CSS frame family renders this device. An explicit `frame`
+// field wins; otherwise the family is derived from type and brand, so
+// custom devices get a sensible frame too.
+function pwFrameFamily(d) {
+  if (!d) return "android";
+  if (d.frame) return d.frame;
+  if (d.type === "watch") return "watch";
+  if (d.type === "tablet") return "tablet";
+  if (d.type === "desktop") return d.brand === "Apple" ? "macbook" : "desktop";
+  return d.brand === "Apple" ? "iphone" : "android";
+}
+
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { PW_DEVICES, pwDeviceMeta };
+  module.exports = { PW_DEVICES, pwDeviceMeta, pwFrameFamily };
 }
