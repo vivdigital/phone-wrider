@@ -4,7 +4,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { PW_DEVICES, pwDeviceMeta, pwFrameFamily } = require("../devices.js");
 const { pwEncodeGif } = require("../gif.js");
-const { ruleIdsForTab, buildSessionRules, resolvePaneConfig, historyDeltaForDirection } = require("../background.js");
+const { ruleIdsForTab, buildSessionRules, resolvePaneConfig, historyDeltaForDirection,
+  isSimulatorTabUrl, resolveDesktopUrl, simulatorQueryUrl } = require("../background.js");
 
 const ROOT = path.join(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
@@ -289,11 +290,11 @@ describe("UI & packaging", () => {
     assert.ok(css.includes("--accent: #ff3131;"), "scanner/slot accent stays bright KITT red");
   });
 
-  it("manifest and package.json are synced at MV3 1.1.1 and all files + icons exist", () => {
+  it("manifest and package.json are synced at MV3 1.1.2 and all files + icons exist", () => {
     const manifest = JSON.parse(read("manifest.json"));
     const pkg = JSON.parse(read("package.json"));
     assert.equal(manifest.manifest_version, 3);
-    assert.equal(manifest.version, "1.1.1");
+    assert.equal(manifest.version, "1.1.2");
     assert.equal(pkg.version, manifest.version);
     assert.ok([...manifest.description].length <= 132, "CWS description <= 132 chars");
     for (const rel of [
@@ -304,5 +305,58 @@ describe("UI & packaging", () => {
     ]) {
       assert.ok(fs.existsSync(path.join(ROOT, rel)), `missing ${rel}`);
     }
+  });
+});
+
+describe("toolbar-icon desktop toggle", () => {
+  const SIM = "chrome-extension://abcdefghijklmnopabcdefghijklmnop/simulator.html";
+
+  it("detects simulator tabs and ignores normal pages", () => {
+    assert.equal(isSimulatorTabUrl(SIM, SIM), true);
+    assert.equal(isSimulatorTabUrl(SIM + "?url=https%3A%2F%2Fexample.com%2F", SIM), true);
+    assert.equal(isSimulatorTabUrl("https://example.com/", SIM), false);
+    assert.equal(isSimulatorTabUrl("chrome-extension://other/simulator.html", SIM), false);
+    assert.equal(isSimulatorTabUrl(undefined, SIM), false);
+    assert.equal(isSimulatorTabUrl(SIM, ""), false);
+  });
+
+  it("prefers the live navigated URL over the ?url= fallback", () => {
+    const tabUrl = SIM + "?url=" + encodeURIComponent("https://example.com/start");
+    assert.equal(resolveDesktopUrl("https://example.com/live/page", tabUrl),
+      "https://example.com/live/page");
+    assert.equal(resolveDesktopUrl("", tabUrl), "https://example.com/start");
+    assert.equal(resolveDesktopUrl(undefined, tabUrl), "https://example.com/start");
+    assert.equal(resolveDesktopUrl("about:blank", tabUrl), "https://example.com/start");
+  });
+
+  it("reads the ?url= fallback and decodes it", () => {
+    const tabUrl = SIM + "?url=" + encodeURIComponent("http://localhost:8080/a?b=1&c=2");
+    assert.equal(simulatorQueryUrl(tabUrl), "http://localhost:8080/a?b=1&c=2");
+    assert.equal(simulatorQueryUrl(SIM), "");
+  });
+
+  it("guards against non-http(s) and empty URLs", () => {
+    assert.equal(resolveDesktopUrl("", SIM), "");
+    assert.equal(resolveDesktopUrl("javascript:alert(1)", SIM + "?url=" + encodeURIComponent("javascript:alert(1)")), "");
+    assert.equal(resolveDesktopUrl("chrome://settings", SIM + "?url=" + encodeURIComponent("file:///etc/passwd")), "");
+    assert.equal(resolveDesktopUrl("not a url", SIM + "?url=::::"), "");
+  });
+
+  it("cleans up tab state and session DNR rules before navigating the tab", () => {
+    const bg = read("background.js");
+    const start = bg.indexOf("isSimulatorTabUrl(tab.url, simBase)");
+    const end = bg.indexOf("chrome.tabs.create", start);
+    const block = bg.slice(start, end);
+    assert.ok(start > 0 && end > start, "toggle branch exists before normal-tab open");
+    assert.ok(block.includes("pw-current-url"), "asks simulator for live URL");
+    assert.ok(block.includes("if (!dest) return;"), "leaves tab alone without an http(s) URL");
+    const del = block.indexOf("tabConfig.delete(tab.id)");
+    const rules = block.indexOf("removeRuleIds: [ids.ua, ids.frame]");
+    const nav = block.indexOf("chrome.tabs.update(tab.id, { url: dest })");
+    assert.ok(del > 0 && rules > del && nav > rules,
+      "deletes tabConfig, removes DNR rules, then navigates");
+    assert.ok(block.includes("ruleIdsForTab(tab.id)"), "uses this tab's rule ids");
+    const sim = read("simulator.js");
+    assert.ok(sim.includes('msg.type === "pw-current-url"'), "simulator answers live URL query");
   });
 });

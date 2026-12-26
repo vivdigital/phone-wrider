@@ -7,6 +7,18 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-25
+
+### Added
+
+- Toolbar-icon desktop toggle: clicking the Phone Wrider toolbar icon while
+  a Phone Wrider simulator tab is active returns that tab to the desktop
+  page it was showing (the active device's live URL, falling back to the
+  `?url=` on the simulator tab). The tab's saved simulator state and its
+  session mobile-header rules are cleared first. An empty simulator with no
+  http(s) page is left as it is. Clicking the icon on a normal http(s) tab
+  still opens Phone Wrider for that URL.
+
 ## [1.1.1] - 2026-12-25
 
 ### Changed
