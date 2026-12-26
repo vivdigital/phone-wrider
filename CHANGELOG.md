@@ -17,6 +17,11 @@ and this project uses [Semantic Versioning](https://semver.org/).
   wrapping to a second line. The header still never widens the pane past
   the device. The reclaimed vertical space goes back to the stage, so
   fit-to-stage devices render taller.
+- Panes narrower than 380px (watches, three or four phones side by side)
+  keep the 1.1.0 two-line header, with the device name and dimensions on
+  their own line above the buttons, so the name stays readable. Panes
+  narrower than 200px also shrink the stacked buttons so they stay inside
+  their own pane instead of spilling onto the next one.
 
 ## [1.1.0] - 2026-12-25
 

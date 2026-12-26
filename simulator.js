@@ -299,12 +299,14 @@ function renderPane(pane) {
   const outer = frameOuter(pane);
   const zoomVal = $("#zoom").value;
   // Fit: share the stage width (minus horizontal padding and inter-pane gaps)
-  // across panes, and keep the whole framed device + single-line 30px header
-  // (94px vertical reserve) inside stage height.
+  // across panes, and keep the whole framed device + header inside stage
+  // height. Single-line 30px header reserves 94px; a stacked two-line header
+  // (narrow panes) reserves 110px, as in 1.1.0.
   const stageAvailW = Math.max(120, stage.clientWidth - 56 - Math.max(0, panes.length - 1) * 36);
+  const headReserve = panes.some((p) => p.el.classList.contains("pane-stacked")) ? 110 : 94;
   let scale = zoomVal === "fit"
     ? Math.min(1,
-        (stage.clientHeight - 94) / outer.h,
+        (stage.clientHeight - headReserve) / outer.h,
         (stageAvailW / panes.length) / outer.w)
     : parseFloat(zoomVal);
   scale = Math.max(0.08, scale);
@@ -342,11 +344,36 @@ function renderPane(pane) {
   pane.outer = outer;
 }
 
+// Header layout follows the pane width: wide panes keep the compact
+// single-line header; panes under 380px stack the name above the buttons so
+// the device name stays readable; under 200px the stacked buttons shrink so
+// they stay inside their own pane.
+const PANE_STACK_BELOW = 380;
+const PANE_TIGHT_BELOW = 200;
+
+function syncPaneHeadLayout() {
+  let changed = false;
+  for (const pane of panes) {
+    const w = pane.el.getBoundingClientRect().width;
+    const stacked = w < PANE_STACK_BELOW;
+    const tight = stacked && w < PANE_TIGHT_BELOW;
+    if (pane.el.classList.contains("pane-stacked") !== stacked) changed = true;
+    pane.el.classList.toggle("pane-stacked", stacked);
+    pane.el.classList.toggle("pane-tight", tight);
+  }
+  return changed;
+}
+
 function renderAll() {
-  panes.forEach((pane, i) => {
+  const pass = () => panes.forEach((pane, i) => {
     pane.el.classList.toggle("active", i === activePane);
     renderPane(pane);
   });
+  pass();
+  // Re-render once if the header layout (and so the fit reserve) changed.
+  if (syncPaneHeadLayout()) pass();
+  syncPaneHeadLayout();
+
   renderDeviceSlots();
   const active = panes[activePane];
   if (active) saveLastDevice(active.deviceId);

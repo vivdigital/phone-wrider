@@ -140,11 +140,11 @@ body.glow #stage {
   align-items: center; justify-content: center;
 }
 .pane { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; }
-/* Single-line pane head: title left (ellipsizes), button bar right, never
-   wraps — one 30px row so the stage keeps the vertical space. The header
-   never widens its pane past the device: inline-size containment drops it
-   from the pane's intrinsic width, align-self: stretch gives it the
-   device width. */
+/* Single-line pane head when the pane is wide enough: title left
+   (ellipsizes), button bar right, one 30px nowrap row so the stage keeps
+   the vertical space. The header never widens its pane past the device:
+   inline-size containment drops it from the pane's intrinsic width,
+   align-self: stretch gives it the device width. */
 .pane-head {
   width: auto; align-self: stretch; contain: inline-size;
   height: 30px; min-height: 30px;
@@ -178,6 +178,34 @@ body.glow #stage {
   width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2;
   stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
 }
+/* Narrow panes (watches, 3-4 phones side by side): a single line leaves no
+   room for the device name, so fall back to the 1.1.0 two-line header —
+   name + dimensions on top, this device's buttons centered below. JS adds
+   .pane-stacked when the pane is under 380px wide. */
+.pane.pane-stacked { gap: 10px; }
+.pane.pane-stacked .pane-head {
+  height: auto; min-height: 0;
+  display: grid; grid-template-columns: auto auto;
+  justify-content: center;
+  grid-template-areas: "title title" "nav actions";
+  row-gap: 6px; column-gap: 8px; font-size: 13px; line-height: normal;
+}
+.pane.pane-stacked .pane-title { grid-area: title; justify-content: center; gap: 8px; }
+.pane.pane-stacked .pane-nav { grid-area: nav; }
+.pane.pane-stacked .pane-actions { grid-area: actions; }
+.pane.pane-stacked .pane-head .meta { flex: none; overflow: visible; text-overflow: clip; }
+.pane.pane-stacked .pane-nav, .pane.pane-stacked .pane-actions { gap: 5px; }
+.pane.pane-stacked .pane-nav { padding: 3px; border-radius: 10px; }
+.pane.pane-stacked .pane-head button { width: 30px; height: 28px; padding: 4px; font-size: 12px; }
+.pane.pane-stacked .pane-head button svg { width: 18px; height: 18px; }
+/* Very narrow panes (4 devices in a small window): shrink the stacked
+   button row so it stays inside its own pane instead of spilling onto the
+   neighbouring pane. */
+.pane.pane-stacked.pane-tight .pane-head { column-gap: 4px; }
+.pane.pane-stacked.pane-tight .pane-nav, .pane.pane-stacked.pane-tight .pane-actions { gap: 2px; }
+.pane.pane-stacked.pane-tight .pane-nav { padding: 2px; }
+.pane.pane-stacked.pane-tight .pane-head button { width: 22px; height: 24px; padding: 2px; }
+.pane.pane-stacked.pane-tight .pane-head button svg { width: 15px; height: 15px; }
 #rotate { display: flex; align-items: center; gap: 8px; }
 #rotate .btn-icon { width: 19px; height: 19px; flex: none; }
 

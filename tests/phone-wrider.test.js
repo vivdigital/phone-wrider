@@ -252,8 +252,21 @@ describe("UI & packaging", () => {
       "title shrinks instead of wrapping");
     assert.ok(css.includes("text-overflow: ellipsis"),
       "name/dimensions ellipsize when narrow");
-    assert.ok(js.includes("(stage.clientHeight - 94)"),
-      "fit math reserves only the compact head");
+    assert.ok(js.includes("(stage.clientHeight - headReserve)"),
+      "fit math reserves the header height in use");
+    assert.ok(js.includes("? 110 : 94"),
+      "fit math reserves 94px for the compact head, 110px when stacked");
+    // Narrow panes stack the name above the buttons (1.1.0 layout) so the
+    // device name stays readable; very narrow panes shrink the buttons so
+    // they stay inside their own pane.
+    assert.ok(css.includes(".pane.pane-stacked .pane-head"),
+      "narrow panes fall back to the stacked header");
+    assert.ok(css.includes('grid-template-areas: "title title" "nav actions"'),
+      "stacked header puts the name on its own line");
+    assert.ok(js.includes("PANE_STACK_BELOW = 380") && js.includes("syncPaneHeadLayout"),
+      "header layout follows the pane width");
+    assert.ok(css.includes(".pane.pane-stacked.pane-tight .pane-head button"),
+      "very narrow panes shrink the stacked buttons");
     assert.ok(css.includes("contain: inline-size"),
       "pane head never widens the pane past the device");
     // Background maps directions, reload = history.go(0) on that frame.
