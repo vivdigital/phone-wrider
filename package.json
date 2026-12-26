@@ -1,6 +1,6 @@
 {
   "name": "phone-wrider",
-  "version": "1.1.3",
+  "version": "1.1.4",
   "private": true,
   "description": "Preview any site on current phones, tablets and watches — every device and format free",
   "scripts": {
