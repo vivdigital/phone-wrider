@@ -1,6 +1,6 @@
 # Phone Wrider 1.1
 
-**Version 1.1.0 (December 25, 2026).**
+**Version 1.1.1 (December 25, 2026).**
 
 Preview any website on current phones, tablets, watches and laptops, right
 in Chrome. Every device and every export format is free. No account, no
@@ -33,8 +33,9 @@ devices and most recording formats behind a Pro plan.
   in red) — with per-pane JS device emulation for
   accurate responsive comparison
 - Portrait/landscape rotation, fit/50/75/100% zoom, per-device
-  Back/Forward/Reload button bar at the top of each pane (each controls
-  only its own device), URL bar sync, optional device frame
+  Back/Forward/Reload button bar in a single-line header at the top of
+  each pane (each controls only its own device), URL bar sync, optional
+  device frame
 - **Mobile user-agent & Client Hints spoofing** (`User-Agent`,
   `Sec-CH-UA-Mobile`, `Sec-CH-UA-Platform`, `navigator.userAgent`,
   `navigator.userAgentData`, `navigator.platform`), plus touch points,
