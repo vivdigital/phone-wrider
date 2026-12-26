@@ -91,6 +91,39 @@ function resolvePaneConfig(cfg, frameName, innerW, innerH) {
   return cfg.active || panes[0] || cfg;
 }
 
+
+// Toolbar-icon desktop toggle helpers.
+// A simulator tab's URL is the extension's simulator.html (optionally ?url=).
+function isSimulatorTabUrl(tabUrl, simulatorUrl) {
+  return typeof tabUrl === "string" && typeof simulatorUrl === "string" &&
+    simulatorUrl.length > 0 && tabUrl.startsWith(simulatorUrl);
+}
+
+// Only http(s) pages can be opened as the desktop view.
+function httpUrlOrEmpty(value) {
+  if (typeof value !== "string" || !value.trim()) return "";
+  try {
+    const u = new URL(value.trim());
+    return (u.protocol === "http:" || u.protocol === "https:") ? u.href : "";
+  } catch (e) {
+    return "";
+  }
+}
+
+function simulatorQueryUrl(tabUrl) {
+  try {
+    return httpUrlOrEmpty(new URL(tabUrl).searchParams.get("url") || "");
+  } catch (e) {
+    return "";
+  }
+}
+
+// Prefer the live URL the simulator reports (the user may have navigated
+// inside the active device); fall back to the ?url= on the simulator tab.
+function resolveDesktopUrl(liveUrl, tabUrl) {
+  return httpUrlOrEmpty(liveUrl) || simulatorQueryUrl(tabUrl);
+}
+
 const tabConfig = new Map();
 let hydrated = false;
 let hydratePromise = null;
@@ -203,9 +236,29 @@ function injectDeviceOverrides(cfg) {
 
 if (typeof chrome !== "undefined" && chrome.action) {
   chrome.action.onClicked.addListener(async (tab) => {
+    const simBase = chrome.runtime.getURL("simulator.html");
+    // On a Phone Wrider simulator tab, the toolbar icon switches back to the
+    // desktop page in that same tab.
+    if (tab && tab.id != null && isSimulatorTabUrl(tab.url, simBase)) {
+      await ensureHydrated();
+      let live = "";
+      try {
+        const res = await chrome.tabs.sendMessage(tab.id, { type: "pw-current-url" });
+        live = (res && res.url) || "";
+      } catch (e) { /* simulator not responding; use ?url= */ }
+      const dest = resolveDesktopUrl(live, tab.url);
+      // No http(s) page loaded (empty simulator): leave the tab as it is.
+      if (!dest) return;
+      if (tabConfig.delete(tab.id)) await persistTabConfig();
+      const ids = ruleIdsForTab(tab.id);
+      await chrome.declarativeNetRequest.updateSessionRules({
+        removeRuleIds: [ids.ua, ids.frame]
+      }).catch(() => {});
+      await chrome.tabs.update(tab.id, { url: dest });
+      return;
+    }
     const url = tab && tab.url && /^https?:/.test(tab.url) ? tab.url : "";
-    const sim = chrome.runtime.getURL("simulator.html") +
-      (url ? `?url=${encodeURIComponent(url)}` : "");
+    const sim = simBase + (url ? `?url=${encodeURIComponent(url)}` : "");
     await chrome.tabs.create({ url: sim });
   });
 
@@ -297,5 +350,5 @@ if (typeof chrome !== "undefined" && chrome.action) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { ruleIdsForTab, buildSessionRules, resolvePaneConfig, historyDeltaForDirection };
+  module.exports = { ruleIdsForTab, buildSessionRules, resolvePaneConfig, historyDeltaForDirection, isSimulatorTabUrl, httpUrlOrEmpty, simulatorQueryUrl, resolveDesktopUrl };
 }
