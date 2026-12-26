@@ -360,3 +360,19 @@ describe("toolbar-icon desktop toggle", () => {
     assert.ok(sim.includes('msg.type === "pw-current-url"'), "simulator answers live URL query");
   });
 });
+
+describe("Wrider family standing style", () => {
+  it("panel wordmark uses the Clip Wrider white + Wrider Scanner red style", () => {
+    const html = read("simulator.html");
+    assert.ok(html.includes('<span class="brand-text">Phone <span class="brand-wrider">Wrider</span></span>'), "wordmark markup");
+    const css = read("simulator.css");
+    assert.ok(css.includes(".brand-text { font-family: system-ui, sans-serif; font-size: 19px; font-weight: 700; letter-spacing: .3px; color: #f5f5f5; }"));
+    assert.ok(css.includes(".brand-text .brand-wrider { color: #ff3131; }"));
+  });
+
+  it("Go and recording buttons use muted crimson with #f5f5f5 text", () => {
+    const css = read("simulator.css");
+    assert.ok(css.includes("background: #9e1b22; border-color: #c2353b; color: #f5f5f5;"));
+    assert.ok(css.includes("button.recording { background: #9e1b22; color: #f5f5f5; border-color: #c2353b;"));
+  });
+});

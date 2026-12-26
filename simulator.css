@@ -42,6 +42,9 @@ body.panel-expanded #panel { flex-basis: var(--panel-w); width: var(--panel-w); 
 }
 .brand { font-weight: 700; display: flex; align-items: center; gap: 8px; white-space: nowrap; overflow: hidden; }
 .brand-text { opacity: 0; transition: opacity .2s ease; }
+/* Wrider family wordmark (Clip Wrider style): white product name + Wrider Scanner red "Wrider", bold sans-serif */
+.brand-text { font-family: system-ui, sans-serif; font-size: 19px; font-weight: 700; letter-spacing: .3px; color: #f5f5f5; }
+.brand-text .brand-wrider { color: #ff3131; }
 body.panel-expanded .brand-text { opacity: 1; }
 .scanner { display: inline-flex; gap: 2px; background: #0a0a10; border: 1px solid #2a0a0c; border-radius: 6px; padding: 3px 4px; flex: none; }
 .scanner i { width: 5px; height: 8px; border-radius: 2px; background: #3d0608; animation: scan 1.6s infinite; }
@@ -97,7 +100,7 @@ button:hover { background: var(--panel-hover); border-color: var(--accent); }
 /* Go: muted crimson in the Wrider Scanner red family, so it sits calmly on the Obsidian
    panel and leaves the bright #ff3131/#ff2a2a accent to the scanner and slot outline. */
 button.primary {
-  background: #9e1b22; border-color: #c2353b; color: #ffffff; font-weight: 700; text-shadow: none;
+  background: #9e1b22; border-color: #c2353b; color: #f5f5f5; font-weight: 700; text-shadow: none;
 }
 button.primary:hover { background: #b8252d; border-color: #c2353b; }
 button.primary:active { background: #87161c; border-color: #c2353b; }
@@ -105,7 +108,7 @@ select:hover, input:hover { border-color: var(--border-strong); }
 input:focus-visible, select:focus-visible, button:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
-button.recording { background: var(--accent); color: #121212; border-color: var(--accent); font-weight: 700; }
+button.recording { background: #9e1b22; color: #f5f5f5; border-color: #c2353b; font-weight: 700; }
 .ctl { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
 .ctl.stack { flex-direction: column; align-items: stretch; gap: 4px; margin-bottom: 8px; }
 .ctl.stack select { width: 100%; }
