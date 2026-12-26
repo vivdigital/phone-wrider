@@ -109,5 +109,5 @@ npm run icons            # regenerate icons (needs Pillow)
 ## License
 
 Apache-2.0. Part of the Wrider family with
-[Night Wrider](https://github.com/vivdigital/night-wrider) and
+[Dark Wrider](https://github.com/vivdigital/dark-wrider) and
 [Deal Wrider](https://github.com/vivdigital/deal-wrider).

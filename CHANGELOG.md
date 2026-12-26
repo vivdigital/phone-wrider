@@ -179,4 +179,4 @@ First official release. 🎄
 - Frame-blocking headers stripped for simulator frames only.
 - Transparent PNG screenshots of the framed device.
 - Recording in WebM, MP4 and GIF — all formats free.
-- Wrider Scanner branding to match Night Wrider and Deal Wrider.
+- Wrider Scanner branding to match Dark Wrider and Deal Wrider.
