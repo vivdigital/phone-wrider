@@ -128,13 +128,13 @@ describe("gif encoder", () => {
 });
 
 describe("UI & packaging", () => {
-  it("uses Obsidian dark palette with Wrider Scanner red accent and focus-visible styles", () => {
+  it("uses Obsidian dark palette with Wrider Red accent and focus-visible styles", () => {
     const css = read("simulator.css");
     assert.ok(css.includes("--bg: #121212;"), "Obsidian base #121212");
     assert.ok(css.includes("--panel: #1a1a1a;"), "Obsidian panel #1a1a1a");
     assert.ok(css.includes("--panel-2: #1f1f1f;"), "Obsidian surface #1f1f1f");
     assert.ok(css.includes("--text: #f5f5f5;"), "Obsidian text #f5f5f5");
-    assert.ok(css.includes("--accent: #ff3131;"), "Wrider Scanner red accent");
+    assert.ok(css.includes("--accent: #ff3131;"), "Wrider Red accent");
     assert.ok(css.includes(":focus-visible"), "keyboard focus-visible styles");
   });
 
@@ -208,7 +208,7 @@ describe("UI & packaging", () => {
     assert.ok(js.includes("changeSlotDevice"), "dropdown drives its own pane");
     assert.ok(js.includes("setActivePane"), "clicking slot/pane activates it");
     assert.ok(css.includes(".device-slot.active select"), "active slot red outline");
-    assert.ok(css.includes("border-color: var(--accent)"), "active outline uses Wrider Scanner red");
+    assert.ok(css.includes("border-color: var(--accent)"), "active outline uses Wrider Red");
     // Saved-state migration unchanged: last device still restored/saved.
     assert.ok(js.includes("pwLastDevice"), "last-device persistence kept");
   });
@@ -276,18 +276,18 @@ describe("UI & packaging", () => {
     assert.equal(historyDeltaForDirection("reload"), 0);
   });
 
-  it("Go button uses the muted crimson, not the bright Wrider Scanner red, with no text shadow", () => {
+  it("Go button uses the muted crimson, not the bright Wrider Red, with no text shadow", () => {
     const css = read("simulator.css");
     const block = css.slice(css.indexOf("button.primary {"));
     const primary = block.slice(0, block.indexOf("select:hover"));
     assert.ok(primary.includes("background: #9e1b22"), "Go base is muted crimson");
-    assert.ok(primary.includes("border-color: #c2353b"), "Go border is complementary crimson");
-    assert.ok(primary.includes("button.primary:hover { background: #b8252d"), "Go hover");
-    assert.ok(primary.includes("button.primary:active { background: #87161c"), "Go pressed");
+    assert.ok(primary.includes("border-color: #87161c"), "Go border is the finalized crimson border");
+    assert.ok(primary.includes("button.primary:hover { background: #c2353b"), "Go hover");
+    assert.ok(primary.includes("button.primary:active { background: #b8252d"), "Go pressed");
     assert.ok(primary.includes("text-shadow: none"), "no text shadow on Go");
     assert.ok(!primary.includes("var(--accent)") && !primary.includes("#ff4545"),
       "Go no longer uses the bright accent red");
-    assert.ok(css.includes("--accent: #ff3131;"), "scanner/slot accent stays bright Wrider Scanner red");
+    assert.ok(css.includes("--accent: #ff3131;"), "scanner/slot accent stays bright Wrider Red");
   });
 
   it("manifest and package.json are synced at MV3 1.1.2 and all files + icons exist", () => {
@@ -362,17 +362,59 @@ describe("toolbar-icon desktop toggle", () => {
 });
 
 describe("Wrider family standing style", () => {
-  it("panel wordmark uses the Clip Wrider white + Wrider Scanner red style", () => {
+  it("panel wordmark uses the Clip Wrider white + Wrider Red style", () => {
     const html = read("simulator.html");
     assert.ok(html.includes('<span class="brand-text">Phone <span class="brand-wrider">Wrider</span></span>'), "wordmark markup");
     const css = read("simulator.css");
     assert.ok(css.includes(".brand-text { font-family: system-ui, sans-serif; font-size: 19px; font-weight: 700; letter-spacing: .3px; color: #f5f5f5; }"));
-    assert.ok(css.includes(".brand-text .brand-wrider { color: #ff3131; }"));
+    assert.ok(css.includes(".brand-text .brand-wrider { color: #ff3131; font-style: italic; }"));
   });
 
   it("Go and recording buttons use muted crimson with #f5f5f5 text", () => {
     const css = read("simulator.css");
-    assert.ok(css.includes("background: #9e1b22; border-color: #c2353b; color: #f5f5f5;"));
-    assert.ok(css.includes("button.recording { background: #9e1b22; color: #f5f5f5; border-color: #c2353b;"));
+    assert.ok(css.includes("background: #9e1b22; border-color: #87161c; color: #f5f5f5;"));
+    assert.ok(css.includes("button.recording { background: #9e1b22; color: #f5f5f5; border-color: #87161c;"));
+  });
+});
+
+// Finalized Wrider Family Style Guide (Fred + Lumen, 2026-12-26).
+describe("Finalized Wrider family style guide", () => {
+  const fsx = require("node:fs");
+  function walk(dir, out = []) {
+    for (const e of fsx.readdirSync(dir, { withFileTypes: true })) {
+      if (e.name === ".git" || e.name === "node_modules") continue;
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p, out); else out.push(p);
+    }
+    return out;
+  }
+  it("no third-party car-brand names remain anywhere in the repository", () => {
+    const banned = new RegExp(["k" + "itt", "knight" + ".?" + "rider"].join("|"), "i");
+    const hits = walk(ROOT).filter((f) => banned.test(fsx.readFileSync(f).toString("latin1"))).map((f) => path.relative(ROOT, f));
+    assert.deepEqual(hits, []);
+  });
+  it("Wrider Scanner uses the cool crimson LED palette", () => {
+    const css = read("simulator.css");
+    assert.ok(css.includes(".scanner { display: inline-flex; gap: 2px; background: #0a0a0c; border: 1px solid #2b1013;"), "housing");
+    assert.ok(css.includes(".scanner i { width: 5px; height: 8px; border-radius: 2px; background: #2e0a0d;"), "idle");
+    assert.ok(css.includes("12% { background: #e62932; box-shadow: 0 0 8px 2px rgba(230, 41, 50, .75); }"), "lit");
+    assert.ok(css.includes("30% { background: #87161c; }"), "trail");
+    for (const old of ["#0a0a10", "#2a0a0c", "#3d0608", "#ff2a2a", "#7a0d10"]) assert.ok(!css.toLowerCase().includes(old), old);
+    assert.ok(read("simulator.html").includes('class="scanner wrider-scanner"'), "shared .wrider-scanner class");
+  });
+  it("italic Wrider wordmark and finalized muted crimson CTA states", () => {
+    const css = read("simulator.css");
+    assert.ok(css.includes(".brand-text .brand-wrider { color: #ff3131; font-style: italic; }"));
+    assert.ok(css.includes("background: #9e1b22; border-color: #87161c; color: #f5f5f5;"));
+    assert.ok(css.includes("button.primary:hover { background: #c2353b; border-color: #87161c; }"));
+    assert.ok(css.includes("button.primary:active { background: #b8252d; border-color: #87161c; }"));
+  });
+  it("Machined Soft-Square controls, crimson checkboxes, no text-shadow", () => {
+    const css = read("simulator.css");
+    assert.ok(css.includes("button, input, select, textarea { border-radius: 8px; }"));
+    assert.ok(/input\[type="checkbox"\] \{[^}]*border-radius: 4px;/.test(css));
+    assert.ok(css.includes('input[type="checkbox"]:checked { background-color: #9e1b22; border-color: #87161c;'));
+    assert.ok((css.match(/text-shadow\s*:\s*([^;}]*)/gi) || []).every((d) => /:\s*none\s*$/i.test(d.trim())), "no text-shadow");
+    assert.ok(css.includes("--bg: #121212;") && css.includes("--panel: #1a1a1a;"));
   });
 });

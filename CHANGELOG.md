@@ -41,7 +41,7 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 - The Go button in the left panel now uses a muted crimson (#9e1b22,
   border #c2353b; hover #b8252d, pressed #87161c) instead of the bright
-  Wrider Scanner red (#ff3131), which read as jarring on the Obsidian panel. White
+  Wrider Red (#ff3131), which read as jarring on the Obsidian panel. White
   label, no text shadow; contrast 7.97:1.
 - Each device pane's header puts that device's Back/Forward/Reload and
   Rotate/Screenshot/Remove buttons at the top of the pane, and the header
@@ -122,7 +122,8 @@ First official release. 🎄
 
 ### Changed
 
-- Replaced the extension icons with the approved Option A (Unified Wrider Hardware) icon set: `icons/icon16.png`, `icons/icon32.png`,
+- Replaced the extension icons with the approved Option A (Unified Wrider Scanner
+  Hardware) icon set: `icons/icon16.png`, `icons/icon32.png`,
   `icons/icon48.png`, `icons/icon128.png`.
 - Added the master vector source `icons/icon.svg` (not included in the
   release zip).
@@ -145,7 +146,7 @@ First official release. 🎄
 
 ### Changed
 
-- Simulator UI moved to the Wrider Obsidian dark palette with Wrider Scanner red
+- Simulator UI moved to the Wrider Obsidian dark palette with Wrider Red
   accent.
 - Refreshed iPadOS (macOS-style Safari) and Android (Chrome 145) user
   agents.
@@ -178,4 +179,4 @@ First official release. 🎄
 - Frame-blocking headers stripped for simulator frames only.
 - Transparent PNG screenshots of the framed device.
 - Recording in WebM, MP4 and GIF — all formats free.
-- Wrider scanner branding to match Night Wrider and Deal Wrider.
+- Wrider Scanner branding to match Night Wrider and Deal Wrider.

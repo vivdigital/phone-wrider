@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw Phone Wrider icons: a phone outline with the Wrider Scanner red scanner."""
+"""Draw Phone Wrider icons: a phone outline with the Wrider Red scanner."""
 import os
 from PIL import Image, ImageDraw
 
@@ -16,7 +16,7 @@ def draw(size):
     d.rounded_rectangle([x0+s*0.035, y0+s*0.035, x1-s*0.035, y1-s*0.035], radius=s*0.065, fill=(10, 10, 16, 255))
     # dynamic island
     d.rounded_rectangle([s*0.44, y0+s*0.07, s*0.56, y0+s*0.115], radius=s*0.022, fill=(0, 0, 0, 255))
-    # Wrider scanner segments across the middle
+    # Wrider Scanner segments across the middle
     seg_w, seg_h, gap = s*0.032, s*0.055, s*0.012
     total = 7*seg_w + 6*gap
     sx = (s - total) / 2
