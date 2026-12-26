@@ -242,6 +242,20 @@ describe("UI & packaging", () => {
     assert.ok(!js.includes('$("#nav-back")') && !js.includes('$("#reload")'),
       "old panel nav wiring removed");
     assert.ok(css.includes(".pane-nav"), "pane nav bar styled");
+    // Single-line compact pane head: one 30px nowrap row, title ellipsizes,
+    // buttons never wrap; fit math reclaims the saved height.
+    assert.ok(css.includes("height: 30px; min-height: 30px"),
+      "pane head is one 30px row");
+    assert.ok(css.includes("display: flex; flex-wrap: nowrap; align-items: center"),
+      "pane head never wraps to a second line");
+    assert.ok(css.includes(".pane-title {") && css.includes("flex: 1 1 auto; min-width: 0"),
+      "title shrinks instead of wrapping");
+    assert.ok(css.includes("text-overflow: ellipsis"),
+      "name/dimensions ellipsize when narrow");
+    assert.ok(js.includes("(stage.clientHeight - 94)"),
+      "fit math reserves only the compact head");
+    assert.ok(css.includes("contain: inline-size"),
+      "pane head never widens the pane past the device");
     // Background maps directions, reload = history.go(0) on that frame.
     assert.equal(historyDeltaForDirection("back"), -1);
     assert.equal(historyDeltaForDirection("forward"), 1);
@@ -262,11 +276,11 @@ describe("UI & packaging", () => {
     assert.ok(css.includes("--accent: #ff3131;"), "scanner/slot accent stays bright KITT red");
   });
 
-  it("manifest and package.json are synced at MV3 1.1.0 and all files + icons exist", () => {
+  it("manifest and package.json are synced at MV3 1.1.1 and all files + icons exist", () => {
     const manifest = JSON.parse(read("manifest.json"));
     const pkg = JSON.parse(read("package.json"));
     assert.equal(manifest.manifest_version, 3);
-    assert.equal(manifest.version, "1.1.0");
+    assert.equal(manifest.version, "1.1.1");
     assert.equal(pkg.version, manifest.version);
     assert.ok([...manifest.description].length <= 132, "CWS description <= 132 chars");
     for (const rel of [

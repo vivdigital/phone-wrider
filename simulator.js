@@ -1,5 +1,5 @@
 // Phone Wrider simulator page.
-// 1.1.0: per-device Back/Forward/Reload button bar on each pane; muted crimson Go.
+// 1.1.1: single-line pane header on 1.1.0 (per-device nav bar, muted crimson Go).
 // 1.0.0: first official release — one device dropdown per slot (max 4),
 // active slot highlighted; light metallic frames; MacBooks under laptops.
 // 0.3.0: left folding control panel, devices centered on a lighter canvas,
@@ -299,11 +299,12 @@ function renderPane(pane) {
   const outer = frameOuter(pane);
   const zoomVal = $("#zoom").value;
   // Fit: share the stage width (minus horizontal padding and inter-pane gaps)
-  // across panes, and keep the whole framed device + header inside stage height.
+  // across panes, and keep the whole framed device + single-line 30px header
+  // (94px vertical reserve) inside stage height.
   const stageAvailW = Math.max(120, stage.clientWidth - 56 - Math.max(0, panes.length - 1) * 36);
   let scale = zoomVal === "fit"
     ? Math.min(1,
-        (stage.clientHeight - 110) / outer.h,
+        (stage.clientHeight - 94) / outer.h,
         (stageAvailW / panes.length) / outer.w)
     : parseFloat(zoomVal);
   scale = Math.max(0.08, scale);
