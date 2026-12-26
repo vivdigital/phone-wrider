@@ -7,6 +7,22 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-25
+
+### Changed
+
+- Pane header compacted to a single 30px line: device name/dimensions on
+  the left (ellipsizing when narrow) and the Back/Forward/Reload/Rotate/
+  Screenshot/Remove button bar on the right, vertically centered, never
+  wrapping to a second line. The header still never widens the pane past
+  the device. The reclaimed vertical space goes back to the stage, so
+  fit-to-stage devices render taller.
+- Panes narrower than 380px (watches, three or four phones side by side)
+  keep the 1.1.0 two-line header, with the device name and dimensions on
+  their own line above the buttons, so the name stays readable. Panes
+  narrower than 200px also shrink the stacked buttons so they stay inside
+  their own pane instead of spilling onto the next one.
+
 ## [1.1.0] - 2026-12-25
 
 ### Changed
@@ -15,26 +31,25 @@ and this project uses [Semantic Versioning](https://semver.org/).
   border #c2353b; hover #b8252d, pressed #87161c) instead of the bright
   KITT red (#ff3131), which read as jarring on the Obsidian panel. White
   label, no text shadow; contrast 7.97:1.
-- Each device pane's header now puts the device name on its own line
-  with that device's Back/Forward/Reload and Rotate/Screenshot/Remove
-  buttons beneath it, and the header no longer widens the pane past the
-  device, so three or four panes fit the stage without sideways scrolling.
+- Each device pane's header puts that device's Back/Forward/Reload and
+  Rotate/Screenshot/Remove buttons at the top of the pane, and the header
+  no longer widens the pane past the device, so three or four panes fit
+  the stage without sideways scrolling.
 - Back, Forward and Reload moved out of the left panel's Site section
   into a button bar at the top of each device pane, so it is obvious
   which device they control. Each pane's buttons navigate/reload only
-  that pane, regardless of the active slot. The URL field and Go stay
-  in the panel. Reload uses a circular-arrow glyph with a "Reload page"
-  tooltip; Rotate uses a phone-with-curved-arrow glyph with a
-  "Rotate device" tooltip, so the two no longer look alike.
-
+  that pane.
+- Reload uses a circular-arrow glyph with a "Reload page" tooltip;
+  Rotate uses a phone-with-curved-arrow glyph with a "Rotate device"
+  tooltip, so the two no longer look alike.
 
 ### Fixed
 
-- Restored the 0.3.0/1.0.0 review fixes that this change had reverted:
-  scaled frame offsets, landscape phone button offsets, custom-device
-  delete hardware sync, panel toggle tooltip on load, stage refit after
-  the panel transition, fit-zoom gap math, and unclipped watch bands in
-  framed screenshots. Their regression tests are back as well.
+- Restored the 0.3.0/1.0.0 review fixes: scaled frame offsets, landscape
+  phone button offsets, custom-device delete hardware sync, panel toggle
+  tooltip on load, stage refit after the panel transition, fit-zoom gap
+  math, and unclipped watch bands in framed screenshots. Their regression
+  tests are back as well.
 
 ## [1.0.0] - 2026-12-25
 
