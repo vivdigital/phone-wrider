@@ -735,7 +735,14 @@ $("#record").addEventListener("click", () => recording ? stopRecording() : start
 window.addEventListener("resize", renderAll);
 
 // Sync URL bar when the active device frame navigates to a new URL.
-chrome.runtime.onMessage.addListener((msg) => {
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  // Background asks for the active device's live URL when the toolbar icon
+  // switches this simulator tab back to the desktop page.
+  if (msg && msg.type === "pw-current-url") {
+    const active = panes[activePane];
+    sendResponse({ url: (active && active.url) || currentUrl || "" });
+    return;
+  }
   if (msg && msg.type === "pw-navigated" && msg.url) {
     const navigated = panes.find((p) => p.paneId === msg.paneId);
     if (navigated) navigated.url = msg.url;
