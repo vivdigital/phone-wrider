@@ -290,11 +290,11 @@ describe("UI & packaging", () => {
     assert.ok(css.includes("--accent: #ff3131;"), "scanner/slot accent stays bright Wrider Red");
   });
 
-  it("manifest and package.json are synced at MV3 1.1.4 and all files + icons exist", () => {
+  it("manifest and package.json are synced at MV3 1.1.5 and all files + icons exist", () => {
     const manifest = JSON.parse(read("manifest.json"));
     const pkg = JSON.parse(read("package.json"));
     assert.equal(manifest.manifest_version, 3);
-    assert.equal(manifest.version, "1.1.4");
+    assert.equal(manifest.version, "1.1.5");
     assert.equal(pkg.version, manifest.version);
     assert.ok([...manifest.description].length <= 132, "CWS description <= 132 chars");
     for (const rel of [
@@ -416,5 +416,19 @@ describe("Finalized Wrider family style guide", () => {
     assert.ok(css.includes('input[type="checkbox"]:checked { background-color: #9e1b22; border-color: #87161c;'));
     assert.ok((css.match(/text-shadow\s*:\s*([^;}]*)/gi) || []).every((d) => /:\s*none\s*$/i.test(d.trim())), "no text-shadow");
     assert.ok(css.includes("--bg: #121212;") && css.includes("--panel: #1a1a1a;"));
+  });
+});
+
+describe("simulator iframe sandbox warning", () => {
+  it("simulator iframes carry no sandbox attribute, including recreated panes", () => {
+    const js = read("simulator.js");
+    const html = read("simulator.html");
+    const iframes = js.match(/<iframe\b[^>]*>/g) || [];
+    assert.ok(iframes.length >= 1, "pane template renders an iframe");
+    for (const tag of iframes) assert.ok(!/\bsandbox\b/i.test(tag), `sandbox on ${tag}`);
+    assert.ok(!/<iframe\b[^>]*\bsandbox\b/i.test(html), "simulator.html iframe has no sandbox");
+    assert.ok(!/\.sandbox\b|setAttribute\(\s*["']sandbox/.test(js),
+      "replacePaneIframe does not re-apply a sandbox attribute");
+    assert.ok(!/\bsandbox\s*=/.test(js), "no sandbox assignment remains");
   });
 });
