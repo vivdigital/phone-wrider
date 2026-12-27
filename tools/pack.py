@@ -14,6 +14,7 @@ INCLUDE = [
     "gif.js",
     "simulator.html",
     "simulator.js",
+    "review-prompt.js",
     "simulator.css",
     "README.md",
     "LICENSE",

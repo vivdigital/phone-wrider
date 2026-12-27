@@ -1,6 +1,6 @@
 # Phone Wrider 1.1
 
-**Version 1.1.6 (December 27, 2026).**
+**Version 1.1.7 (December 27, 2026).**
 
 Preview any website on current phones, tablets, watches and laptops, right
 in Chrome. Every device and every export format is free. No account, no
