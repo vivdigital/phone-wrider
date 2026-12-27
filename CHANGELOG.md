@@ -7,6 +7,13 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.6] - 2026-12-27
+
+### Changed
+
+- High-contrast v2 16px and 32px toolbar icons from Lumen: solid white silhouettes with vivid Wrider Red scanner bars and a thin dark outline, so the icon stands out on black, dark, and light Chrome toolbars. The 48px and 128px dark-tile badges are unchanged.
+- Chrome Web Store listing name is now "Phone Wrider — Mobile Simulator & Responsive Design Tester" and the short description is now "Preview any site on iPhone, Android, tablet & watch viewports. Compare 4 devices side by side, screenshot & record. 100% free."
+
 ## [1.1.5] - 2026-12-27
 
 ### Fixed
