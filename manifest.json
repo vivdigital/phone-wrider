@@ -36,7 +36,7 @@
       "run_at": "document_start"
     }
   ],
-  "description": "Preview any site on current phones, tablets and watches. Every device and export format free, no account, all local.",
+  "description": "Preview any site on iPhone, Android, tablet & watch viewports. Compare 4 devices side by side, screenshot & record. 100% free.",
   "host_permissions": [
     "<all_urls>"
   ],
@@ -47,12 +47,12 @@
     "128": "icons/icon128.png"
   },
   "manifest_version": 3,
-  "name": "Phone Wrider",
+  "name": "Phone Wrider — Mobile Simulator & Responsive Design Tester",
   "permissions": [
     "storage",
     "scripting",
     "webNavigation",
     "declarativeNetRequest"
   ],
-  "version": "1.1.5"
+  "version": "1.1.6"
 }
