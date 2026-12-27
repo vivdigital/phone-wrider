@@ -1,6 +1,6 @@
 # Phone Wrider 1.1
 
-**Version 1.1.4 (December 26, 2026).**
+**Version 1.1.5 (December 27, 2026).**
 
 Preview any website on current phones, tablets, watches and laptops, right
 in Chrome. Every device and every export format is free. No account, no
@@ -69,7 +69,7 @@ devices and most recording formats behind a Pro plan.
   cookies do not carry over from your normal tabs; authenticated pages
   typically appear logged out.
 - **JS frame-busters:** sites that inspect `window.top !== window.self`
-  cannot redirect the top tab (blocked by the iframe sandbox), but they
+  may try to redirect the top tab, and they
   can still blank or refuse to render their own content inside the frame.
 - **Pointer/hover CSS media queries:** `(pointer: coarse)` and
   `(hover: none)` remain desktop-level because Phone Wrider does not

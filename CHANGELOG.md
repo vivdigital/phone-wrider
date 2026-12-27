@@ -7,6 +7,12 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.5] - 2026-12-27
+
+### Fixed
+
+- Removed the `sandbox` attribute from the simulator device iframes (the pane template and the iframe recreated when a slot's device changes). Chrome logged an "allow-scripts and allow-same-origin" warning for each sandboxed pane while it sat on its initial `about:blank` page, and Developer Mode listed those warnings under Errors. The framed sites stay cross-origin from the extension, so the browser's same-origin isolation still applies.
+
 ## [1.1.4] - 2026-12-26
 
 ### Changed

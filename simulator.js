@@ -237,7 +237,6 @@ function encodePaneName(pane) {
 function replacePaneIframe(pane) {
   const fresh = document.createElement("iframe");
   fresh.name = encodePaneName(pane);
-  fresh.sandbox = "allow-scripts allow-same-origin allow-forms allow-popups allow-modals";
   fresh.style.width = pane.iframe.style.width;
   fresh.style.height = pane.iframe.style.height;
   pane.iframe.replaceWith(fresh);
@@ -444,7 +443,7 @@ async function addPane(deviceId, opts = {}) {
         <span class="hw hw-crown"></span>
         <span class="hw hw-cam"></span>
         <div class="screen">
-          <iframe sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"></iframe>
+          <iframe></iframe>
           <div class="notch"></div><div class="home-bar"></div>
         </div>
         <div class="wordmark"></div>
