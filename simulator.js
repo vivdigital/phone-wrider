@@ -814,4 +814,9 @@ $("#custom-form").addEventListener("submit", async (e) => {
   const param = new URLSearchParams(location.search).get("url");
   if (param) await loadUrl(param);
   else if (document.body.classList.contains("panel-expanded")) $("#url").focus();
+  // Gentle review invitation: counts this open as one genuine use and shows
+  // the prompt only after 3+ days and 5+ uses (never again once dismissed or rated).
+  if (typeof WriderReviewPrompt !== "undefined") {
+    WriderReviewPrompt.maybeShow({ extensionName: "Phone Wrider", publishedId: "ahcodlefbaipnhgfnckeenphohipjeic", container: document.getElementById("panel") }).catch(() => {});
+  }
 })();

@@ -7,6 +7,12 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.7] - 2026-12-27
+
+### Added
+
+- Added a gentle, optional review invitation at the bottom of the simulator's control panel (shown only while the panel is expanded): "Enjoying Phone Wrider? Help others find it" with a muted crimson Rate button (opens the Chrome Web Store reviews page in a new tab) and a dismiss button. It appears only after at least 3 days and 5 uses, never on first launch, never blocks any feature, and never appears again once dismissed or once Rate is clicked. No new permissions; the counts stay in local storage. The Rate link uses this install's Chrome Web Store ID, falling back to Phone Wrider's published listing.
+
 ## [1.1.6] - 2026-12-27
 
 ### Changed

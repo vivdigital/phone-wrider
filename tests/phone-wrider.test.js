@@ -290,11 +290,11 @@ describe("UI & packaging", () => {
     assert.ok(css.includes("--accent: #ff3131;"), "scanner/slot accent stays bright Wrider Red");
   });
 
-  it("manifest and package.json are synced at MV3 1.1.6 and all files + icons exist", () => {
+  it("manifest and package.json are synced at MV3 1.1.7 and all files + icons exist", () => {
     const manifest = JSON.parse(read("manifest.json"));
     const pkg = JSON.parse(read("package.json"));
     assert.equal(manifest.manifest_version, 3);
-    assert.equal(manifest.version, "1.1.6");
+    assert.equal(manifest.version, "1.1.7");
     assert.equal(pkg.version, manifest.version);
     assert.ok([...manifest.description].length <= 132, "CWS description <= 132 chars");
     for (const rel of [
