@@ -1,6 +1,6 @@
-# Phone Wrider 1.1
+# Phone Wrider 2.0
 
-**Version 1.1.8 (December 29, 2026).**
+**Version 2.0.0 (December 31, 2026).**
 
 Preview any website on current phones, tablets, watches and laptops, right
 in Chrome. Every device and every export format is free. No account, no
@@ -15,8 +15,11 @@ devices and most recording formats behind a Pro plan.
   Z Flip7, Pixel 10 line, iPads, Galaxy Tab, Apple Watch, MacBook Air/Pro,
   laptop and desktop sizes
 - **Left folding control panel** — collapses to a slim icon rail; expands to
-  descriptive, sectioned controls (Site, Device, View, Capture, Settings).
-  Panel state is remembered
+  compact, sectioned controls (Site, Device, View, Settings) that fit without
+  scrolling on typical laptop screens. The URL field has an arrow Load button
+  inside its right end, "Devices…" holds Add device and Custom devices, and
+  Settings (canvas glow, screenshot mode) is folded at the bottom. Panel state
+  is remembered
 - **Devices centered on a mid-charcoal canvas** with a subtle glow, so the
   near-black frames pop; multiple devices lay out side by side, centered
   as a group
@@ -29,12 +32,14 @@ devices and most recording formats behind a Pro plan.
 - **Custom devices** — save and delete your own phone, tablet, watch or
   desktop viewports, pixel ratios and user agents
 - **Up to 4 devices side by side** — one dropdown per device slot in
-  the panel (Add/× to add or remove slots; the active slot is outlined
-  in red) — with per-pane JS device emulation for
+  the panel (Devices… → Add device, × to remove slots; the active slot has
+  a subtle outline) — with per-pane JS device emulation for
   accurate responsive comparison
 - Portrait/landscape rotation, fit/50/75/100% zoom, per-device
-  Back/Forward/Reload button bar in a single-line header at the top of
-  each pane (each controls only its own device), URL bar sync, optional
+  Back/Forward/Reload/Rotate button bar in a single-line header at the top of
+  each pane (each controls only its own device, using that device's own
+  history), with Screenshot and a Record split button (WebM, MP4, GIF) beside
+  them; the header shows only the device name. URL bar sync, optional
   device frame
 - **Mobile user-agent & Client Hints spoofing** (`User-Agent`,
   `Sec-CH-UA-Mobile`, `Sec-CH-UA-Platform`, `navigator.userAgent`,
@@ -44,12 +49,14 @@ devices and most recording formats behind a Pro plan.
   and the page window
 - Sites that block iframing (`X-Frame-Options`, CSP `frame-ancestors`)
   still load — headers are stripped strictly for simulator sub-frames
-- **Transparent PNG screenshots**, with a Capture toggle for including the
-  device frame or capturing the screen only (per-device rounded corners;
-  if the frame is hidden on stage, screenshots fall back to screen only)
-- **Recording in WebM, MP4 and GIF** — all formats, free
-  (GIF capped at 15 seconds / 480px wide). Recording always captures the
-  framed device as shown on stage
+- **Transparent PNG screenshots** from the toolbar above each device, with a
+  Settings option for including the device frame or capturing the screen only
+  (per-device rounded corners; if the frame is hidden on stage, screenshots
+  fall back to screen only)
+- **Recording in WebM, MP4 and GIF** from the Record split button above each
+  device (GIF capped at 15 seconds / 480px wide; GIF frames are encoded in the
+  background as they are captured). Recording always captures the framed
+  device as shown on stage
 
 ## Use
 
@@ -58,7 +65,7 @@ devices and most recording formats behind a Pro plan.
 2. Open any site and click the Phone Wrider icon — or open the simulator
    and paste a URL.
 3. Pick a device per slot in the left panel (or collapse it to the
-   icon rail), add up to 4 slots, rotate, screenshot or record.
+   icon rail), add up to 4 slots from Devices…, rotate, screenshot or record.
 
 ## Honest limits
 
@@ -79,8 +86,12 @@ devices and most recording formats behind a Pro plan.
   `frame-ancestors` out of a CSP header). `Content-Security-Policy` and
   `X-Frame-Options` are removed strictly for `sub_frame` requests inside
   Phone Wrider simulator tabs — never on normal browser tabs.
-- **Side-by-side HTTP headers vs JS APIs:** Chrome MV3 DNR scopes request
-  headers per tab (reflecting the active pane), while JS device APIs
+- **Side-by-side user agents:** Chrome MV3 DNR scopes request headers per
+  tab, not per frame, so Phone Wrider loads device pages one at a time and
+  switches the User-Agent / Client Hints rule to the device being loaded.
+  When a device navigates on its own (a link, form or redirect) while the
+  rule is set for a different device, that page is reloaded once with the
+  correct rule, which can show a brief double load. JS device APIs
   (`navigator.userAgent`, `userAgentData`, `platform`, `screen`,
   `devicePixelRatio`, `maxTouchPoints`) are isolated per pane.
 - **Recording:** uses Chrome's tab-share picker (choose "This tab"). MP4

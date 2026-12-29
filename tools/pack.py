@@ -12,6 +12,7 @@ INCLUDE = [
     "override.js",
     "devices.js",
     "gif.js",
+    "gif-worker.js",
     "simulator.html",
     "simulator.js",
     "review-prompt.js",

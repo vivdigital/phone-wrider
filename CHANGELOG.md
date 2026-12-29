@@ -7,6 +7,27 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-31
+
+### Changed
+
+- Compact control panel that fits without scrolling on typical laptop screens: Rotate and Zoom share one row, "+ Add device" and "Custom devices…" are combined into one "Devices…" menu, Settings is folded at the bottom, and spacing between sections is tighter. If the panel still overflows on a short screen, it uses a thin 6px dark scrollbar that appears on hover.
+- The Go button is now a small crimson arrow button inside the right end of the URL field. Enter still loads the URL.
+- The header above each device shows only the device name plus Back, Forward, Reload and Rotate. The resolution stays in the device dropdown.
+- Screenshot and Record moved into the toolbar above each device. Record is a split button whose menu picks WebM, MP4 or GIF (remembered), replacing the Record format dropdown. "Screenshot includes" moved under Settings.
+- Section labels are slightly smaller and dimmer, and the selected device slot uses a subtler outline.
+- The manifest description no longer includes promotional wording.
+- Content scripts (device overrides and drag-to-scroll) are registered only while a Phone Wrider simulator tab is open, instead of on every site. No permission changes.
+
+### Fixed
+
+- Back and Forward on a device now move only that device. Each device keeps its own URL history instead of using the tab's shared session history.
+- Side by side, each device now gets the server HTML for its own user agent. Device loads are serialized and the User-Agent / Client Hints rule is switched to the device being loaded; a device that navigates on its own (link, form, redirect) while the rule describes a different device is reloaded once with its own rule.
+- Rotating a device re-applies the screen overrides, so `screen.width` and `screen.height` match the rotated size.
+- Drag-to-scroll only turns on inside pages framed by Phone Wrider itself, not pages framed by other extensions.
+- Removing a device to the left of the active device no longer makes a different device active.
+- GIF recording encodes each frame in a worker as it is captured, instead of holding raw frames until the end, so long GIF recordings no longer freeze the page or hold hundreds of MB.
+
 ## [1.1.8] - 2026-12-29
 
 ### Changed

@@ -494,3 +494,105 @@ body:not(.panel-expanded) .wrider-review-prompt { display: none !important; }
 /* Let the scrolling panel body shrink so the review invitation sits below it instead of overlapping. */
 body.panel-expanded #panel-body { min-height: 0; }
 #panel > .wrider-review-prompt { flex: none; }
+
+/* ---------- 2.0 panel: compact layout that fits without scrolling ---------- */
+#panel-body {
+  padding: 2px 14px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+#panel-body:hover, #panel-body:focus-within {
+  scrollbar-color: #2e2e2e transparent;
+}
+#panel-body::-webkit-scrollbar { width: 6px; }
+#panel-body::-webkit-scrollbar-track { background: transparent; }
+#panel-body::-webkit-scrollbar-thumb { background: transparent; border-radius: 6px; }
+#panel-body:hover::-webkit-scrollbar-thumb, #panel-body:focus-within::-webkit-scrollbar-thumb { background: #2e2e2e; }
+.panel-section { padding: 9px 0 4px; }
+.panel-section h2 {
+  margin: 0 0 6px; font-size: 10px; letter-spacing: .12em; color: #7d7d7d;
+}
+.panel-section > button, .panel-section .primary { margin: 0 0 6px; }
+.ctl.stack { margin-bottom: 6px; }
+.ctl.check { margin: 2px 0 6px; }
+
+/* URL field with the arrow button inside its right end */
+#url-form { display: block; }
+.url-field { position: relative; display: flex; align-items: center; }
+.url-field #url { width: 100%; padding-right: 40px; }
+.url-field .url-go {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  width: 30px; height: 26px; padding: 0; margin: 0; display: grid; place-items: center;
+  border-radius: 6px;
+}
+.url-field .url-go svg {
+  width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2;
+  stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
+}
+
+/* Devices… menu */
+.devices-menu-wrap { position: relative; }
+#devices-menu-btn { width: 100%; margin: 0 0 6px; text-align: left; }
+#devices-menu {
+  position: absolute; left: 0; right: 0; top: calc(100% - 2px); z-index: 20;
+  display: flex; flex-direction: column; gap: 2px; padding: 4px;
+  background: #1f1f1f; border: 1px solid #2e2e2e; border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.45);
+}
+#devices-menu[hidden] { display: none; }
+#devices-menu button { width: 100%; margin: 0; text-align: left; border-color: transparent; background: transparent; border-radius: 6px; }
+#devices-menu button:hover:not(:disabled) { background: #242424; border-color: #2e2e2e; }
+
+/* Rotate and Zoom on one row */
+.view-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.view-row #rotate { flex: 1 1 auto; width: auto; margin: 0; justify-content: center; }
+.view-row .zoom-ctl { flex: 1 1 auto; justify-content: flex-end; }
+.view-row .zoom-ctl select { flex: 1; min-width: 0; }
+
+/* Settings folded at the bottom */
+.settings-fold > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+  padding: 2px 0;
+}
+.settings-fold > summary::-webkit-details-marker { display: none; }
+.settings-fold > summary h2 { margin: 0; }
+.settings-fold > summary::after {
+  content: ""; width: 7px; height: 7px; border-right: 1.5px solid #7d7d7d; border-bottom: 1.5px solid #7d7d7d;
+  transform: rotate(-45deg); margin-right: 4px; transition: transform .15s ease;
+}
+.settings-fold[open] > summary::after { transform: rotate(45deg); }
+.settings-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+/* Subtler selected-device outline */
+.device-slot.active select {
+  border-color: #6b6b70;
+  box-shadow: 0 0 0 1px #3a3a3e;
+}
+
+/* Pane toolbar capture controls */
+.pane-head .pane-shot svg { width: 16px; height: 16px; }
+.split { position: relative; display: inline-flex; flex: none; align-items: stretch; }
+.split .pane-record { border-radius: 8px 0 0 8px; width: 26px; }
+.split .pane-record-menu-btn { border-radius: 0 8px 8px 0; width: 16px; padding: 2px 0; margin-left: -1px; }
+.split .pane-record-menu-btn svg { width: 12px; height: 12px; }
+.rec-dot { display: block; width: 10px; height: 10px; border-radius: 50%; background: #e62932; }
+.pane-record.recording .rec-dot { border-radius: 2px; width: 9px; height: 9px; background: #f5f5f5; }
+.pane-record.recording { background: #9e1b22; border-color: #87161c; }
+.record-menu {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 30;
+  display: flex; flex-direction: column; gap: 2px; min-width: 96px; padding: 4px;
+  background: #1f1f1f; border: 1px solid #2e2e2e; border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.45);
+}
+.record-menu[hidden] { display: none; }
+.record-menu button {
+  width: 100%; height: auto; padding: 5px 8px 5px 22px; text-align: left; font-size: 12.5px;
+  border-color: transparent; background: transparent; border-radius: 6px; position: relative; display: block;
+}
+.record-menu button:hover { background: #242424; border-color: #2e2e2e; }
+.record-menu button.selected::before {
+  content: ""; position: absolute; left: 8px; top: 50%; width: 6px; height: 6px; margin-top: -3px;
+  border-radius: 50%; background: #c2353b;
+}
+.pane-stacked .split .pane-record { width: 30px; }
+.pane-stacked .split .pane-record-menu-btn { width: 18px; }

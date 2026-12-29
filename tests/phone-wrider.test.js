@@ -144,7 +144,7 @@ describe("UI & packaging", () => {
     const js = read("simulator.js");
     assert.ok(html.includes('id="panel"'), "left panel");
     assert.ok(html.includes('id="panel-rail"'), "collapsed icon rail");
-    for (const section of ["site", "device", "view", "capture", "settings"]) {
+    for (const section of ["site", "device", "view", "settings"]) {
       assert.ok(html.includes(`id="section-${section}"`), `${section} section`);
       assert.ok(html.includes(`data-section="${section}"`), `${section} rail button`);
     }
@@ -219,8 +219,8 @@ describe("UI & packaging", () => {
     const js = read("simulator.js");
     // Panel Site section keeps URL + Go only.
     assert.ok(!html.includes('id="reload"'), "panel Reload button is gone");
-    assert.ok(html.includes('id="url"') && html.includes(">Go</button>"),
-      "URL field and Go stay in the panel");
+    assert.ok(html.includes('id="url"') && html.includes('class="primary url-go"'),
+      "URL field and the arrow Load button stay in the panel");
     // Per-pane button bar in the pane head markup.
     assert.ok(js.includes('class="pane-nav"'), "pane nav button bar");
     for (const cls of ["pane-back", "pane-forward", "pane-reload"]) {
@@ -290,11 +290,11 @@ describe("UI & packaging", () => {
     assert.ok(css.includes("--accent: #ff3131;"), "scanner/slot accent stays bright Wrider Red");
   });
 
-  it("manifest and package.json are synced at MV3 1.1.8 and all files + icons exist", () => {
+  it("manifest and package.json are synced at MV3 2.0.0 and all files + icons exist", () => {
     const manifest = JSON.parse(read("manifest.json"));
     const pkg = JSON.parse(read("package.json"));
     assert.equal(manifest.manifest_version, 3);
-    assert.equal(manifest.version, "1.1.8");
+    assert.equal(manifest.version, "2.0.0");
     assert.equal(pkg.version, manifest.version);
     assert.ok([...manifest.description].length <= 132, "CWS description <= 132 chars");
     for (const rel of [

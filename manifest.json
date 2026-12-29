@@ -11,32 +11,7 @@
   "background": {
     "service_worker": "background.js"
   },
-  "content_scripts": [
-    {
-      "all_frames": true,
-      "js": [
-        "override.js"
-      ],
-      "matches": [
-        "http://*/*",
-        "https://*/*"
-      ],
-      "run_at": "document_start",
-      "world": "MAIN"
-    },
-    {
-      "all_frames": true,
-      "js": [
-        "content.js"
-      ],
-      "matches": [
-        "http://*/*",
-        "https://*/*"
-      ],
-      "run_at": "document_start"
-    }
-  ],
-  "description": "Preview any site on iPhone, Android, tablet & watch viewports. Compare 4 devices side by side, screenshot & record. 100% free.",
+  "description": "Preview any site on iPhone, Android, tablet & watch viewports. Compare 4 devices side by side, screenshot & record.",
   "host_permissions": [
     "<all_urls>"
   ],
@@ -54,5 +29,5 @@
     "webNavigation",
     "declarativeNetRequest"
   ],
-  "version": "1.1.8"
+  "version": "2.0.0"
 }
