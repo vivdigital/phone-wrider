@@ -2,10 +2,18 @@
 // short UI demos, no dependencies, works offline.
 "use strict";
 
-function pwEncodeGif(frames, width, height, delayCs) {
-  // frames: array of Uint8ClampedArray RGBA, width*height*4 each
-  const out = [];
-  const push = (...bytes) => { for (const b of bytes) out.push(b & 0xff); };
+// Streaming encoder: each frame is palettized, compressed and appended as
+// soon as it arrives, so callers never hold raw RGBA frames. Output is
+// byte-identical to encoding the same frames in one go.
+function pwCreateGifEncoder(width, height, delayCs) {
+  const chunks = [];
+  let length = 0;
+  const out = { push: (...bytes) => {
+    const c = new Uint8Array(bytes.length);
+    for (let i = 0; i < bytes.length; i++) c[i] = bytes[i] & 0xff;
+    chunks.push(c); length += c.length;
+  } };
+  const push = (...bytes) => out.push(...bytes);
   const pushStr = (s) => { for (let i = 0; i < s.length; i++) push(s.charCodeAt(i)); };
   const push16 = (v) => push(v & 0xff, (v >> 8) & 0xff);
 
@@ -21,7 +29,9 @@ function pwEncodeGif(frames, width, height, delayCs) {
   // NETSCAPE2.0 loop forever
   push(0x21, 0xff, 11); pushStr("NETSCAPE2.0"); push(3, 1, 0, 0, 0);
 
-  for (const rgba of frames) {
+  let frames = 0;
+  function addFrame(rgba) {
+    frames++;
     const pixels = new Uint8Array(width * height);
     for (let i = 0, p = 0; i < rgba.length; i += 4, p++) {
       pixels[p] = ((rgba[i] >> 5) << 5) | ((rgba[i + 1] >> 5) << 2) | (rgba[i + 2] >> 6);
@@ -37,8 +47,22 @@ function pwEncodeGif(frames, width, height, delayCs) {
     }
     push(0);
   }
-  push(0x3b);
-  return new Blob([new Uint8Array(out)], { type: "image/gif" });
+  function finish() {
+    push(0x3b);
+    const bytes = new Uint8Array(length);
+    let off = 0;
+    for (const c of chunks) { bytes.set(c, off); off += c.length; }
+    chunks.length = 0;
+    return bytes;
+  }
+  return { addFrame, finish, get frames() { return frames; } };
+}
+
+function pwEncodeGif(frames, width, height, delayCs) {
+  // frames: array of Uint8ClampedArray RGBA, width*height*4 each
+  const enc = pwCreateGifEncoder(width, height, delayCs);
+  for (const rgba of frames) enc.addFrame(rgba);
+  return new Blob([enc.finish()], { type: "image/gif" });
 }
 
 function pwLzw(pixels) {
@@ -88,5 +112,5 @@ function pwLzw(pixels) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { pwEncodeGif, pwLzw };
+  module.exports = { pwEncodeGif, pwCreateGifEncoder, pwLzw };
 }

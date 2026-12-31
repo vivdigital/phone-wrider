@@ -33,6 +33,7 @@ let activePane = 0;
 let currentUrl = "";
 let lastSavedDevice = "";
 let paneSeq = 0;
+let recordFormat = "webm";
 const MAX_PANES = 4;
 
 const allDevices = () => [...PW_DEVICES, ...customDevices];
@@ -110,13 +111,17 @@ async function changeSlotDevice(pane, deviceId) {
   renderAll();
   await sendConfig();
   replacePaneIframe(pane);
-  if (currentUrl) { pane.url = currentUrl; pane.iframe.src = currentUrl; } // re-request with new UA
+  if (currentUrl) { pane.url = currentUrl; resetPaneHistory(pane, currentUrl); await loadPane(pane, currentUrl); } // re-request with new UA
 }
 
 function removePaneAt(index) {
   if (panes.length === 1) { toast("Keep at least one device."); return; }
   const [pane] = panes.splice(index, 1);
   pane.el.remove();
+  // Removing a device left of the active one shifts the active device one
+  // slot left, so the same device stays active. Removing the active device
+  // activates its neighbour; removing one to the right changes nothing.
+  if (index < activePane) activePane -= 1;
   activePane = Math.max(0, Math.min(activePane, panes.length - 1));
   renderAll();
   sendConfig();
@@ -219,8 +224,9 @@ async function deleteCustomDevice(id) {
   if (changed) {
     for (const p of panes) {
       replacePaneIframe(p);
-      if (currentUrl) { p.url = currentUrl; p.iframe.src = currentUrl; }
+      if (currentUrl) { p.url = currentUrl; resetPaneHistory(p, currentUrl); }
     }
+    if (currentUrl) await Promise.all(panes.map((p) => loadPane(p, currentUrl)));
   }
   toast(`Deleted "${removed.name}".`);
 }
@@ -338,7 +344,8 @@ function renderPane(pane) {
   pane.wordmarkEl.style.display =
     framed && (outer.family === "macbook" || outer.family === "laptop") ? "" : "none";
   pane.nameEl.textContent = d.name;
-  pane.metaEl.textContent = `${w}×${h} @${d.dpr}x${pane.landscape ? " landscape" : ""}`;
+  // The resolution stays in the device dropdown only; the pane header shows
+  // just the device name.
   pane.scale = scale;
   pane.outer = outer;
 }
@@ -378,7 +385,7 @@ function renderAll() {
   if (active) saveLastDevice(active.deviceId);
 }
 
-async function sendConfig() {
+async function sendConfig(opts = {}) {
   const pane = panes[activePane];
   if (!pane) return;
   const all = panes.map(paneConfig);
@@ -386,6 +393,7 @@ async function sendConfig() {
   try {
     await chrome.runtime.sendMessage({
       type: "pw-config",
+      reinject: Boolean(opts.reinject),
       cfg: {
         activePaneId: pane.paneId,
         active,
@@ -396,21 +404,159 @@ async function sendConfig() {
 }
 
 // Each pane's button bar controls only that pane, regardless of which
-// slot is active. Reload falls back to resetting this pane's iframe if the
-// background cannot reach its frame (e.g. a restricted page).
-async function navigatePane(pane, dir) {
-  try {
-    const res = await chrome.runtime.sendMessage({
-      type: "pw-history", paneId: pane.paneId, dir
-    });
-    if (res && res.ok) return;
-    throw new Error((res && res.error) || "frame not reachable");
-  } catch (e) {
-    if (dir === "reload" && (pane.url || currentUrl)) {
-      pane.url = pane.url || currentUrl;
-      pane.iframe.src = pane.url;
-    }
+// slot is active. Chrome keeps one joint session history per tab, so
+// history.go() inside a frame can move a different device. Each pane keeps
+// its own list of URLs instead, and Back/Forward load from that list.
+function resetPaneHistory(pane, url) {
+  pane.hist = url ? [url] : [];
+  pane.histIndex = url ? 0 : -1;
+  pane.pendingNav = null;
+}
+
+function recordPaneNavigation(pane, url) {
+  if (!url) return;
+  const pending = pane.pendingNav;
+  pane.pendingNav = null;
+  pane.url = url;
+  if (!Array.isArray(pane.hist)) resetPaneHistory(pane, "");
+  if (pending === "back" || pending === "forward" || pending === "reload" || pending === "correct") {
+    // Traversal or reload: keep the list, but follow redirects.
+    if (pending !== "reload" && pane.histIndex >= 0) pane.hist[pane.histIndex] = url;
+    else if (pane.histIndex >= 0 && pending === "reload") pane.hist[pane.histIndex] = url;
+    return;
   }
+  if (pane.histIndex >= 0 && pane.hist[pane.histIndex] === url) return;
+  pane.hist = pane.hist.slice(0, pane.histIndex + 1);
+  pane.hist.push(url);
+  pane.histIndex = pane.hist.length - 1;
+}
+
+async function navigatePane(pane, dir) {
+  if (dir === "reload") {
+    try {
+      const res = await chrome.runtime.sendMessage({
+        type: "pw-history", paneId: pane.paneId, dir
+      });
+      if (res && res.ok) return;
+      throw new Error((res && res.error) || "frame not reachable");
+    } catch (e) {
+      if (pane.url || currentUrl) {
+        pane.url = pane.url || currentUrl;
+        pane.pendingNav = "reload";
+        await loadPane(pane, pane.url);
+      }
+    }
+    return;
+  }
+  if (!Array.isArray(pane.hist)) return;
+  const next = dir === "forward" ? pane.histIndex + 1 : pane.histIndex - 1;
+  if (next < 0 || next >= pane.hist.length) return;
+  pane.histIndex = next;
+  pane.pendingNav = dir;
+  pane.url = pane.hist[next];
+  await loadPane(pane, pane.url);
+}
+
+// Panes with the same request headers load together. Different header sets
+// load one group at a time: before each group is requested, the background
+// switches the tab's User-Agent rule to that group and confirms that the
+// content scripts are registered.
+let loadQueue = [];
+let loadRunning = false;
+let loadChain = Promise.resolve();
+let finishLoadChain = null;
+
+function loadHeaderKey(c) {
+  if (!c || !c.ua) return "";
+  return JSON.stringify([c.ua, Boolean(c.mobile), c.chPlatform || ""]);
+}
+
+function loadPane(pane, url) {
+  return new Promise((resolve) => {
+    loadQueue.push({ pane, url, iframe: pane.iframe, resolve });
+    if (!loadRunning) {
+      loadRunning = true;
+      loadChain = new Promise((done) => { finishLoadChain = done; });
+      // Collect all requests made in the same turn before grouping them.
+      queueMicrotask(runLoadQueue);
+    }
+  });
+}
+
+function takeLoadGroup() {
+  loadQueue = loadQueue.filter((item) => {
+    if (panes.includes(item.pane) && item.pane.iframe === item.iframe) return true;
+    item.resolve();
+    return false;
+  });
+  if (!loadQueue.length) return [];
+  const key = loadHeaderKey(paneConfig(loadQueue[0].pane));
+  const group = [];
+  const rest = [];
+  const blocked = new Set();
+  for (const item of loadQueue) {
+    if (!blocked.has(item.pane) && loadHeaderKey(paneConfig(item.pane)) === key) group.push(item);
+    else rest.push(item);
+    // Keep successive navigations of the same pane in order.
+    blocked.add(item.pane);
+  }
+  loadQueue = rest;
+  return group;
+}
+
+async function runLoadQueue() {
+  try {
+    while (loadQueue.length) {
+      const group = takeLoadGroup();
+      if (!group.length) continue;
+      let res = null;
+      try {
+        res = await chrome.runtime.sendMessage({
+          type: "pw-prepare-load",
+          paneId: group[0].pane.paneId,
+          paneIds: group.map((item) => item.pane.paneId)
+        });
+      } catch (e) { /* reported below */ }
+      if (res && res.ok) {
+        await Promise.all(group.map((item) => new Promise((resolve) => {
+          const frame = item.iframe;
+          if (!panes.includes(item.pane) || item.pane.iframe !== frame) { resolve(); return; }
+          let finished = false;
+          const done = () => {
+            if (finished) return;
+            finished = true;
+            frame.removeEventListener("load", done);
+            clearTimeout(timer);
+            clearInterval(check);
+            resolve();
+          };
+          const timer = setTimeout(done, 15000);
+          const check = setInterval(() => {
+            if (!panes.includes(item.pane) || item.pane.iframe !== frame) done();
+          }, 250);
+          frame.addEventListener("load", done);
+          frame.src = item.url;
+        })));
+      } else {
+        toast("Could not load the page: " + ((res && res.error) || "simulator setup is not ready") + ". Try again.");
+      }
+      try { await chrome.runtime.sendMessage({ type: "pw-load-done" }); } catch (e) {}
+      for (const item of group) item.resolve();
+    }
+  } finally {
+    loadRunning = false;
+    if (finishLoadChain) finishLoadChain();
+    finishLoadChain = null;
+  }
+}
+
+async function rotatePane(pane) {
+  pane.landscape = !pane.landscape;
+  // Keep the frame's window.name config in sync so the next document_start
+  // override uses the rotated size, and refresh the live document now.
+  try { pane.iframe.name = encodePaneName(pane); } catch (e) {}
+  renderAll();
+  await sendConfig({ reinject: true });
 }
 
 async function addPane(deviceId, opts = {}) {
@@ -421,7 +567,7 @@ async function addPane(deviceId, opts = {}) {
   el.className = "pane";
   el.innerHTML = `
     <div class="pane-head">
-      <div class="pane-title"><span class="name"></span><span class="meta"></span></div>
+      <div class="pane-title"><span class="name"></span></div>
       <div class="pane-nav" role="group" aria-label="Page navigation for this device">
         <button type="button" class="pane-back" title="Back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
         <button type="button" class="pane-forward" title="Forward" aria-label="Forward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
@@ -429,7 +575,16 @@ async function addPane(deviceId, opts = {}) {
       </div>
       <div class="pane-actions">
         <button type="button" class="pane-rotate" title="Rotate device" aria-label="Rotate device"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M18.5 7.5A8 8 0 0 1 20 13"/><path d="M20.2 9.8 20 13.2l-3.2-1"/></svg></button>
-        <button type="button" class="pane-shot" title="Screenshot this device" aria-label="Screenshot this device">📸</button>
+        <button type="button" class="pane-shot" title="Screenshot this device" aria-label="Screenshot this device"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+        <div class="split pane-record-split">
+          <button type="button" class="pane-record" title="Record this device" aria-label="Record this device"><span class="rec-dot" aria-hidden="true"></span></button>
+          <button type="button" class="pane-record-menu-btn" title="Recording format" aria-label="Recording format" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+          <div class="record-menu" role="menu" hidden>
+            <button type="button" role="menuitemradio" data-format="webm">WebM</button>
+            <button type="button" role="menuitemradio" data-format="mp4">MP4</button>
+            <button type="button" role="menuitemradio" data-format="gif">GIF</button>
+          </div>
+        </div>
         <button type="button" class="pane-close" title="Remove device" aria-label="Remove device">✕</button>
       </div>
     </div>
@@ -466,10 +621,12 @@ async function addPane(deviceId, opts = {}) {
     homeEl: el.querySelector(".home-bar"),
     wordmarkEl: el.querySelector(".wordmark"),
     nameEl: el.querySelector(".name"),
-    metaEl: el.querySelector(".meta"),
     scale: 1,
     outer: null,
-    url: ""
+    url: "",
+    hist: [],
+    histIndex: -1,
+    pendingNav: null
   };
   // Show only the hardware that belongs to this pane's frame family.
   pane.syncHardware = () => {
@@ -496,12 +653,27 @@ async function addPane(deviceId, opts = {}) {
   el.querySelector(".pane-forward").addEventListener("click", () => navigatePane(pane, "forward"));
   el.querySelector(".pane-reload").addEventListener("click", () => navigatePane(pane, "reload"));
   el.querySelector(".pane-rotate").addEventListener("click", () => {
-    pane.landscape = !pane.landscape;
     activePane = index();
-    renderAll();
-    sendConfig();
+    rotatePane(pane);
   });
   el.querySelector(".pane-shot").addEventListener("click", () => screenshot(pane));
+  el.querySelector(".pane-record").addEventListener("click", () => {
+    if (recording) { stopRecording(); return; }
+    activePane = index();
+    renderAll();
+    startRecording(pane);
+  });
+  el.querySelector(".pane-record-menu-btn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleRecordMenu(el.querySelector(".pane-record-split"));
+  });
+  el.querySelectorAll(".record-menu [data-format]").forEach((item) => {
+    item.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setRecordFormat(item.dataset.format);
+      closeRecordMenus();
+    });
+  });
   el.querySelector(".pane-close").addEventListener("click", () => removePaneAt(index()));
   panes.push(pane);
   if (opts.activate) activePane = panes.length - 1;
@@ -509,7 +681,8 @@ async function addPane(deviceId, opts = {}) {
   if (currentUrl && !opts.deferLoad) {
     await sendConfig();
     pane.url = currentUrl;
-    pane.iframe.src = currentUrl;
+    resetPaneHistory(pane, currentUrl);
+    await loadPane(pane, currentUrl);
   }
   return pane;
 }
@@ -520,7 +693,8 @@ async function loadUrl(raw) {
   currentUrl = url;
   $("#url").value = url;
   await sendConfig();
-  for (const pane of panes) { pane.url = url; pane.iframe.src = url; }
+  for (const pane of panes) { pane.url = url; resetPaneHistory(pane, url); }
+  await Promise.all(panes.map((pane) => loadPane(pane, url)));
   history.replaceState(null, "", `?url=${encodeURIComponent(url)}`);
 }
 
@@ -591,9 +765,120 @@ async function screenshot(pane) {
 // ---------- recording ----------
 let recording = null;
 
-async function startRecording() {
-  const format = $("#record-format").value;
-  const pane = panes[activePane];
+// Record split button: the main button records in the chosen format, the
+// chevron opens WebM / MP4 / GIF. The choice is remembered.
+function setRecordFormat(format) {
+  if (!["webm", "mp4", "gif"].includes(format)) return;
+  recordFormat = format;
+  chrome.storage.local.set({ pwRecordFormat: format }).catch(() => {});
+  syncRecordButtons();
+}
+
+function syncRecordButtons() {
+  document.querySelectorAll(".record-menu [data-format]").forEach((item) => {
+    const on = item.dataset.format === recordFormat;
+    item.setAttribute("aria-checked", String(on));
+    item.classList.toggle("selected", on);
+  });
+  document.querySelectorAll(".pane-record").forEach((btn) => {
+    if (btn.classList.contains("recording")) return;
+    btn.title = `Record this device (${recordFormat.toUpperCase()})`;
+  });
+}
+
+function closeRecordMenus() {
+  document.querySelectorAll(".record-menu").forEach((m) => { m.hidden = true; });
+  document.querySelectorAll(".pane-record-menu-btn").forEach((b) => b.setAttribute("aria-expanded", "false"));
+}
+
+function toggleRecordMenu(split) {
+  const menu = split.querySelector(".record-menu");
+  const open = menu.hidden;
+  closeRecordMenus();
+  if (open && !recording) {
+    menu.hidden = false;
+    split.querySelector(".pane-record-menu-btn").setAttribute("aria-expanded", "true");
+  }
+}
+
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".pane-record-split")) closeRecordMenus();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeRecordMenus();
+});
+
+function setRecordButtonsState(on) {
+  document.querySelectorAll(".pane-record").forEach((btn) => {
+    btn.classList.toggle("recording", on);
+    btn.setAttribute("aria-label", on ? "Stop recording" : "Record this device");
+  });
+  document.querySelectorAll(".pane-record-split").forEach((sp) => sp.classList.toggle("recording", on));
+  if (on) closeRecordMenus();
+  syncRecordButtons();
+}
+
+// GIF frames go to the encoder worker as they are captured (transferred,
+// not copied) and are encoded there immediately, so raw frames are never
+// accumulated and encoding never blocks the simulator page.
+function createGifRecorder(width, height) {
+  let worker = null;
+  try { worker = new Worker("gif_worker.js"); } catch (e) { worker = null; }
+  const fallback = worker ? null : pwCreateGifEncoder(width, height, 10);
+  let chain = Promise.resolve();
+  let failure = null;
+  if (worker) {
+    worker.postMessage({ type: "start", width, height, delayCs: 10 });
+    worker.onerror = (e) => { failure = (e && e.message) || "GIF worker failed"; };
+  }
+  return {
+    addFrame(imageData) {
+      const buffer = imageData.data.buffer;
+      if (!worker) { fallback.addFrame(imageData.data); return Promise.resolve(); }
+      // Wait for the worker to finish the previous frame before sending the
+      // next, so a slow encoder cannot build an unbounded queue.
+      const prev = chain;
+      chain = prev.then(() => new Promise((resolve) => {
+        const onMsg = (e) => {
+          if (e.data && (e.data.type === "frame-done" || e.data.type === "error")) {
+            worker.removeEventListener("message", onMsg);
+            if (e.data.type === "error") failure = e.data.error;
+            resolve();
+          }
+        };
+        worker.addEventListener("message", onMsg);
+        worker.postMessage({ type: "frame", buffer }, [buffer]);
+      }));
+      return chain;
+    },
+    async finish() {
+      await chain;
+      if (!worker) return new Blob([fallback.finish()], { type: "image/gif" });
+      const blob = await new Promise((resolve, reject) => {
+        const onMsg = (e) => {
+          if (!e.data) return;
+          if (e.data.type === "done") {
+            worker.removeEventListener("message", onMsg);
+            resolve(new Blob([e.data.buffer], { type: "image/gif" }));
+          } else if (e.data.type === "error") {
+            worker.removeEventListener("message", onMsg);
+            reject(new Error(e.data.error));
+          }
+        };
+        worker.addEventListener("message", onMsg);
+        worker.postMessage({ type: "finish" });
+      });
+      worker.terminate();
+      if (failure) throw new Error(failure);
+      return blob;
+    },
+    cancel() { if (worker) worker.terminate(); }
+  };
+}
+
+async function startRecording(targetPane) {
+  const format = recordFormat;
+  const pane = targetPane || panes[activePane];
   let stream;
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({
@@ -622,19 +907,23 @@ async function startRecording() {
   const ctx = canvas.getContext("2d", { willReadFrequently: format === "gif" });
   const draw = () => ctx.drawImage(video, crop.x, crop.y, crop.w, crop.h, 0, 0, canvas.width, canvas.height);
 
-  const btn = $("#record");
-  btn.classList.add("recording");
-  btn.textContent = "■ Stop";
+  setRecordButtonsState(true);
 
   if (format === "gif") {
-    const frames = [];
+    const gif = createGifRecorder(canvas.width, canvas.height);
+    let count = 0;
+    let busy = false;
     const timer = setInterval(() => {
+      if (busy) return; // skip a tick rather than queue raw frames
+      busy = true;
       draw();
-      frames.push(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
-      if (frames.length >= 150) stopRecording(); // 15s at 10fps
+      const frame = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      count++;
+      Promise.resolve(gif.addFrame(frame)).finally(() => { busy = false; });
+      if (count >= 150) stopRecording(); // 15s at 10fps
     }, 100);
-    recording = { format, stream, timer, finish: () => {
-      const blob = pwEncodeGif(frames, canvas.width, canvas.height, 10);
+    recording = { format, stream, timer, gif, finish: async () => {
+      const blob = await gif.finish();
       download(blob, `phone-wrider-${pane.deviceId}-${stamp()}.gif`);
     }};
   } else {
@@ -643,7 +932,7 @@ async function startRecording() {
       : ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m));
     if (!mime) {
       stream.getTracks().forEach((t) => t.stop());
-      btn.classList.remove("recording"); btn.textContent = "● Record";
+      setRecordButtonsState(false);
       toast(`${format.toUpperCase()} recording is not supported by this Chrome. Try WebM.`);
       return;
     }
@@ -672,12 +961,14 @@ async function stopRecording() {
   const rec = recording;
   recording = null;
   if (rec.timer) clearInterval(rec.timer);
-  await rec.finish();
+  try {
+    await rec.finish();
+    toast("Recording saved.");
+  } catch (e) {
+    toast("Recording failed: " + e.message);
+  }
   rec.stream.getTracks().forEach((t) => t.stop());
-  const btn = $("#record");
-  btn.classList.remove("recording");
-  btn.textContent = "● Record";
-  toast("Recording saved.");
+  setRecordButtonsState(false);
 }
 
 // ---------- left folding panel ----------
@@ -722,15 +1013,9 @@ $("#add-pane").addEventListener("click", async () => {
   const next = PW_DEVICES.find((d) => d.id !== current && !panes.some((p) => p.deviceId === d.id));
   await addPane(next ? next.id : current, { activate: true });
 });
-$("#rotate").addEventListener("click", () => {
-  panes[activePane].landscape = !panes[activePane].landscape;
-  renderAll();
-  sendConfig();
-});
+$("#rotate").addEventListener("click", () => rotatePane(panes[activePane]));
 $("#zoom").addEventListener("change", renderAll);
 $("#frame-toggle").addEventListener("change", renderAll);
-$("#screenshot").addEventListener("click", () => screenshot(panes[activePane]));
-$("#record").addEventListener("click", () => recording ? stopRecording() : startRecording());
 window.addEventListener("resize", renderAll);
 
 // Sync URL bar when the active device frame navigates to a new URL.
@@ -744,7 +1029,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   if (msg && msg.type === "pw-navigated" && msg.url) {
     const navigated = panes.find((p) => p.paneId === msg.paneId);
-    if (navigated) navigated.url = msg.url;
+    if (navigated) recordPaneNavigation(navigated, msg.url);
     const active = panes[activePane];
     if (active && (!msg.paneId || msg.paneId === active.paneId)) {
       currentUrl = msg.url;
@@ -756,8 +1041,36 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
 const dialog = $("#custom-dialog");
 $("#custom-device").addEventListener("click", () => {
+  closeDevicesMenu();
   renderCustomList();
   dialog.showModal();
+});
+
+// "Devices…" menu: Custom devices.
+function closeDevicesMenu() {
+  const menu = $("#devices-menu");
+  if (menu) menu.hidden = true;
+  const btn = $("#devices-menu-btn");
+  if (btn) btn.setAttribute("aria-expanded", "false");
+}
+$("#devices-menu-btn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const menu = $("#devices-menu");
+  const open = menu.hidden;
+  menu.hidden = !open;
+  $("#devices-menu-btn").setAttribute("aria-expanded", String(open));
+});
+$("#add-pane").addEventListener("click", () => closeDevicesMenu());
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".devices-menu-wrap")) closeDevicesMenu();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeDevicesMenu();
+});
+
+// Rail buttons that jump to Settings also unfold it.
+document.querySelectorAll('.rail-btn[data-section="settings"]').forEach((btn) => {
+  btn.addEventListener("click", () => { $("#section-settings").open = true; });
 });
 $("#custom-form").addEventListener("submit", async (e) => {
   if (e.submitter?.value !== "save") return;
@@ -788,14 +1101,16 @@ $("#custom-form").addEventListener("submit", async (e) => {
   renderAll();
   await sendConfig();
   replacePaneIframe(pane);
-  if (currentUrl) { pane.url = currentUrl; pane.iframe.src = currentUrl; }
+  if (currentUrl) { pane.url = currentUrl; resetPaneHistory(pane, currentUrl); await loadPane(pane, currentUrl); }
   toast(`Custom device "${device.name}" saved.`);
 });
 
 (async () => {
   const stored = await chrome.storage.local.get([
-    "pwCustomDevices", "pwLastDevice", "pwPanelExpanded", "pwCanvasGlow", "pwShotFrame"
+    "pwCustomDevices", "pwLastDevice", "pwPanelExpanded", "pwCanvasGlow", "pwShotFrame", "pwRecordFormat"
   ]);
+  if (["webm", "mp4", "gif"].includes(stored.pwRecordFormat)) recordFormat = stored.pwRecordFormat;
+  syncRecordButtons();
   customDevices = stored.pwCustomDevices || [];
   lastSavedDevice = stored.pwLastDevice || "";
   const panelExpanded = stored.pwPanelExpanded !== false;

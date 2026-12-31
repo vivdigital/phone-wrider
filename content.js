@@ -3,8 +3,10 @@
 // (falling back to window). Does nothing anywhere else.
 "use strict";
 (() => {
+  // Only pages framed by this extension itself, never by another extension.
   const ancestors = [...(location.ancestorOrigins || [])];
-  const inSimulator = ancestors.some((o) => o.startsWith("chrome-extension://"));
+  const selfOrigin = `chrome-extension://${chrome.runtime.id}`;
+  const inSimulator = ancestors.includes(selfOrigin);
   if (!inSimulator || window === window.top) return;
 
   let startX = 0, startY = 0, lastX = 0, lastY = 0;
