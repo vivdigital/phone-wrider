@@ -17,7 +17,7 @@ devices and most recording formats behind a Pro plan.
 - **Left folding control panel** — collapses to a slim icon rail; expands to
   compact, sectioned controls (Site, Device, View, Settings) that fit without
   scrolling on typical laptop screens. The URL field has an arrow Load button
-  inside its right end, "+ Add device" adds another device beside the first,
+  inside its right end, "+ Add device" adds another device,
   "Devices…" holds Custom devices, and
   Settings (canvas glow, screenshot mode) is folded at the bottom. Panel state
   is remembered
