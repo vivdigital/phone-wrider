@@ -377,7 +377,7 @@ describe("Wrider family standing style", () => {
   });
 });
 
-// Finalized Wrider Family Style Guide (Fred + Lumen, 2026-12-26).
+// Wrider Family Style Guide.
 describe("Finalized Wrider family style guide", () => {
   const fsx = require("node:fs");
   function walk(dir, out = []) {

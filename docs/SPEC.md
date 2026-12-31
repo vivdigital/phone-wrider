@@ -1,6 +1,6 @@
 # Phone Wrider — Spec
 
-Specs are kept privately. Contributors: see CONTRIBUTING or open an issue.
+For project information, see CONTRIBUTING or open an issue.
 
 ## Development workflow
 
