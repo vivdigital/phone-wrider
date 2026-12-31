@@ -74,9 +74,9 @@ describe("Phone Wrider 2.0 panel redesign", () => {
     assert.ok(!rule.includes("var(--accent)") && !rule.includes("#ff3131"), "active slot no longer uses bright Wrider Red");
   });
 
-  it("manifest description has no promotional wording and version is 2.0.0", () => {
+  it("manifest description has no promotional wording and version is 2.0.1", () => {
     const manifest = JSON.parse(read("manifest.json"));
-    assert.equal(manifest.version, "2.0.0");
+    assert.equal(manifest.version, "2.0.1");
     assert.ok(!/\bfree\b/i.test(manifest.description), "no 'free' in the manifest description");
     assert.ok([...manifest.description].length <= 132);
     assert.ok(!fs.existsSync(path.join(ROOT, "_locales")), "no locale files carry the wording");

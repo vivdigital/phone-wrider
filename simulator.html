@@ -81,9 +81,22 @@
           <option value="screen">Screen only</option>
         </select>
       </label>
-      <p class="hint">Screenshot and Record are in the toolbar above each device. Panel state, canvas glow and screenshot mode are remembered. Everything runs locally; nothing leaves your machine.</p>
+      <p class="hint">Screenshot and Record are in the toolbar above each device. Panel state, canvas glow and screenshot mode are remembered. Everything runs locally. Only a problem report you choose to send goes to GitHub, with your note, the extension name and version, and your browser.</p>
     </details>
   </div>
+<div class="wrider-report-footer" id="wrider-report-footer">
+  <details id="report-box">
+    <summary>Report a problem</summary>
+    <div class="wrider-report-form">
+      <label class="wrider-report-note-label" for="report-note">What happened?</label>
+      <textarea id="report-note" rows="2" maxlength="1000" placeholder="Optional note"></textarea>
+      <p id="report-meta"></p>
+      <p>Sends only your note and the details above. Send opens a prefilled GitHub issue; the issue becomes public only if you submit it there, so leave out personal information. <a href="https://wrider.dev/privacy/" target="_blank" rel="noopener noreferrer">Privacy</a></p>
+      <p id="report-status" role="status"></p>
+      <div class="wrider-report-actions"><button type="button" id="report-send">Send report</button></div>
+    </div>
+  </details>
+</div>
 </aside>
 
 <main id="stage"><div id="stage-row"></div></main>
@@ -123,5 +136,6 @@
 <script src="gif.js"></script>
 <script src="review-prompt.js"></script>
 <script src="simulator.js"></script>
+<script src="report.js"></script>
 </body>
 </html>
