@@ -1,10 +1,10 @@
 # Phone Wrider 2.0
 
-**Version 2.0.0 (December 31, 2026).**
+**Version 2.0.1 (December 31, 2026).**
 
 Preview any website on current phones, tablets, watches and laptops, right
 in Chrome. No account, no
-paywall, and nothing leaves your machine.
+paywall, and everything runs locally.
 
 Built because the popular phone-simulator extensions lock the up-to-date
 devices and most recording formats behind a Pro plan.
@@ -109,6 +109,8 @@ devices and most recording formats behind a Pro plan.
 Everything runs locally in your browser; Phone Wrider collects no
 telemetry, analytics, or personal data. See the full
 [Wrider Privacy Policy](https://wrider.dev/privacy/).
+
+If you choose **Report a problem**, Phone Wrider opens a prefilled GitHub issue containing your note, the extension name, its version and your browser. The extension does not add page URLs, page content or browsing history. Nothing is opened until you press Send, and the issue is published only when you submit it on GitHub. GitHub handles the visit under its own privacy policy.
 
 ## Develop
 
