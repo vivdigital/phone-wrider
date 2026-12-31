@@ -23,7 +23,7 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- High-contrast v2 16px and 32px toolbar icons from Lumen: solid white silhouettes with vivid Wrider Red scanner bars and a thin dark outline, so the icon stands out on black, dark, and light Chrome toolbars. The 48px and 128px dark-tile badges are unchanged.
+- High-contrast v2 16px and 32px toolbar icons: solid white silhouettes with vivid Wrider Red scanner bars and a thin dark outline, so the icon stands out on black, dark, and light Chrome toolbars. The 48px and 128px dark-tile badges are unchanged.
 - Chrome Web Store listing name is now "Phone Wrider — Mobile Simulator & Responsive Design Tester" and the short description is now "Preview any site on iPhone, Android, tablet & watch viewports. Compare 4 devices side by side, screenshot & record. 100% free."
 
 ## [1.1.5] - 2026-12-27
@@ -36,7 +36,7 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- New full-bleed 16px and 32px toolbar icons from Lumen, so the icon reads clearly on dark and light Chrome toolbars. The 48px and 128px dark-tile badges are unchanged.
+- New full-bleed 16px and 32px toolbar icons, so the icon reads clearly on dark and light Chrome toolbars. The 48px and 128px dark-tile badges are unchanged.
 
 ## [1.1.3] - 2026-12-26
 
@@ -159,7 +159,7 @@ First official release. 🎄
 
 ### Changed
 
-- Replaced the extension icons with the approved Option A (Unified Wrider Scanner
+- Replaced the extension icons with the Wrider Scanner
   Hardware) icon set: `icons/icon16.png`, `icons/icon32.png`,
   `icons/icon48.png`, `icons/icon128.png`.
 - Added the master vector source `icons/icon.svg` (not included in the
