@@ -761,7 +761,7 @@ function setRecordButtonsState(on) {
 // accumulated and encoding never blocks the simulator page.
 function createGifRecorder(width, height) {
   let worker = null;
-  try { worker = new Worker("gif-worker.js"); } catch (e) { worker = null; }
+  try { worker = new Worker("gif_worker.js"); } catch (e) { worker = null; }
   const fallback = worker ? null : pwCreateGifEncoder(width, height, 10);
   let chain = Promise.resolve();
   let failure = null;

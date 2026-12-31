@@ -136,10 +136,10 @@ describe("Phone Wrider 2.0 review fixes", () => {
 
   it("GIF recording encodes frames as they arrive in a worker", async () => {
     const js = read("simulator.js");
-    assert.ok(js.includes('new Worker("gif-worker.js")'));
+    assert.ok(js.includes('new Worker("gif_worker.js")'));
     assert.ok(!js.includes("frames.push("), "raw frames are no longer accumulated");
-    assert.ok(read("gif-worker.js").includes("encoder.addFrame"));
-    assert.ok(read("tools/pack.py").includes("gif-worker.js"), "worker is packaged");
+    assert.ok(read("gif_worker.js").includes("encoder.addFrame"));
+    assert.ok(read("tools/pack.py").includes("gif_worker.js"), "worker is packaged");
     const mk = (i) => { const a = new Uint8ClampedArray(6 * 5 * 4); for (let k = 0; k < a.length; k++) a[k] = (k * 7 + i * 31) & 255; return a; };
     const frames = [0, 1, 2, 3].map(mk);
     const batch = new Uint8Array(await pwEncodeGif(frames, 6, 5, 10).arrayBuffer());
