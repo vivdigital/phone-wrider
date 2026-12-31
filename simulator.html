@@ -44,11 +44,13 @@
     <section class="panel-section" id="section-device">
       <h2>Device</h2>
       <div id="device-slots"></div>
-      <div class="devices-menu-wrap">
-        <button id="devices-menu-btn" type="button" title="Add a device or manage custom devices" aria-haspopup="menu" aria-expanded="false">Devices…</button>
-        <div id="devices-menu" role="menu" hidden>
-          <button type="button" role="menuitem" id="add-pane" title="Add another device side by side">+ Add device</button>
-          <button type="button" role="menuitem" id="custom-device" title="Create or manage custom device sizes">Custom devices…</button>
+      <div class="device-actions">
+        <button type="button" id="add-pane" title="Add another device side by side">+ Add device</button>
+        <div class="devices-menu-wrap">
+          <button id="devices-menu-btn" type="button" title="Manage custom devices" aria-haspopup="menu" aria-expanded="false">Devices…</button>
+          <div id="devices-menu" role="menu" hidden>
+            <button type="button" role="menuitem" id="custom-device" title="Create or manage custom device sizes">Custom devices…</button>
+          </div>
         </div>
       </div>
       <p id="add-pane-hint" class="hint" hidden>Max 4 devices</p>

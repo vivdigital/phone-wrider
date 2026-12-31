@@ -596,3 +596,9 @@ body.panel-expanded #panel-body { min-height: 0; }
 }
 .pane-stacked .split .pane-record { width: 30px; }
 .pane-stacked .split .pane-record-menu-btn { width: 18px; }
+
+/* Visible Add device button beside the Devices menu */
+.device-actions { display: flex; gap: 8px; margin-bottom: 6px; }
+.device-actions > #add-pane { flex: 1 1 0; width: auto; margin: 0; text-align: center; }
+.device-actions > .devices-menu-wrap { flex: 1 1 0; min-width: 0; }
+.device-actions #devices-menu-btn { margin: 0; text-align: center; }

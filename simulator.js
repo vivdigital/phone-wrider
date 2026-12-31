@@ -226,9 +226,7 @@ async function deleteCustomDevice(id) {
       replacePaneIframe(p);
       if (currentUrl) { p.url = currentUrl; resetPaneHistory(p, currentUrl); }
     }
-    for (const p of panes) {
-      if (currentUrl) await loadPane(p, currentUrl);
-    }
+    if (currentUrl) await Promise.all(panes.map((p) => loadPane(p, currentUrl)));
   }
   toast(`Deleted "${removed.name}".`);
 }
@@ -459,33 +457,97 @@ async function navigatePane(pane, dir) {
   await loadPane(pane, pane.url);
 }
 
-// Loads are serialized across panes. Before each pane document is
-// requested, the background switches the tab's User-Agent rule to that
-// pane, so side-by-side devices each get the server HTML for their own UA.
+// Panes with the same request headers load together. Different header sets
+// load one group at a time: before each group is requested, the background
+// switches the tab's User-Agent rule to that group and confirms that the
+// content scripts are registered.
+let loadQueue = [];
+let loadRunning = false;
 let loadChain = Promise.resolve();
+let finishLoadChain = null;
+
+function loadHeaderKey(c) {
+  if (!c || !c.ua) return "";
+  return JSON.stringify([c.ua, Boolean(c.mobile), c.chPlatform || ""]);
+}
+
 function loadPane(pane, url) {
-  const run = async () => {
-    if (!panes.includes(pane)) return;
-    try {
-      await chrome.runtime.sendMessage({ type: "pw-prepare-load", paneId: pane.paneId });
-    } catch (e) { /* background unavailable */ }
-    await new Promise((resolve) => {
-      let finished = false;
-      const done = () => {
-        if (finished) return;
-        finished = true;
-        pane.iframe.removeEventListener("load", done);
-        clearTimeout(timer);
-        resolve();
-      };
-      const timer = setTimeout(done, 15000);
-      pane.iframe.addEventListener("load", done);
-      pane.iframe.src = url;
-    });
-    try { await chrome.runtime.sendMessage({ type: "pw-load-done", paneId: pane.paneId }); } catch (e) {}
-  };
-  loadChain = loadChain.then(run, run);
-  return loadChain;
+  return new Promise((resolve) => {
+    loadQueue.push({ pane, url, iframe: pane.iframe, resolve });
+    if (!loadRunning) {
+      loadRunning = true;
+      loadChain = new Promise((done) => { finishLoadChain = done; });
+      // Collect all requests made in the same turn before grouping them.
+      queueMicrotask(runLoadQueue);
+    }
+  });
+}
+
+function takeLoadGroup() {
+  loadQueue = loadQueue.filter((item) => {
+    if (panes.includes(item.pane) && item.pane.iframe === item.iframe) return true;
+    item.resolve();
+    return false;
+  });
+  if (!loadQueue.length) return [];
+  const key = loadHeaderKey(paneConfig(loadQueue[0].pane));
+  const group = [];
+  const rest = [];
+  const blocked = new Set();
+  for (const item of loadQueue) {
+    if (!blocked.has(item.pane) && loadHeaderKey(paneConfig(item.pane)) === key) group.push(item);
+    else rest.push(item);
+    // Keep successive navigations of the same pane in order.
+    blocked.add(item.pane);
+  }
+  loadQueue = rest;
+  return group;
+}
+
+async function runLoadQueue() {
+  try {
+    while (loadQueue.length) {
+      const group = takeLoadGroup();
+      if (!group.length) continue;
+      let res = null;
+      try {
+        res = await chrome.runtime.sendMessage({
+          type: "pw-prepare-load",
+          paneId: group[0].pane.paneId,
+          paneIds: group.map((item) => item.pane.paneId)
+        });
+      } catch (e) { /* reported below */ }
+      if (res && res.ok) {
+        await Promise.all(group.map((item) => new Promise((resolve) => {
+          const frame = item.iframe;
+          if (!panes.includes(item.pane) || item.pane.iframe !== frame) { resolve(); return; }
+          let finished = false;
+          const done = () => {
+            if (finished) return;
+            finished = true;
+            frame.removeEventListener("load", done);
+            clearTimeout(timer);
+            clearInterval(check);
+            resolve();
+          };
+          const timer = setTimeout(done, 15000);
+          const check = setInterval(() => {
+            if (!panes.includes(item.pane) || item.pane.iframe !== frame) done();
+          }, 250);
+          frame.addEventListener("load", done);
+          frame.src = item.url;
+        })));
+      } else {
+        toast("Could not load the page: " + ((res && res.error) || "simulator setup is not ready") + ". Try again.");
+      }
+      try { await chrome.runtime.sendMessage({ type: "pw-load-done" }); } catch (e) {}
+      for (const item of group) item.resolve();
+    }
+  } finally {
+    loadRunning = false;
+    if (finishLoadChain) finishLoadChain();
+    finishLoadChain = null;
+  }
 }
 
 async function rotatePane(pane) {
@@ -632,7 +694,7 @@ async function loadUrl(raw) {
   $("#url").value = url;
   await sendConfig();
   for (const pane of panes) { pane.url = url; resetPaneHistory(pane, url); }
-  for (const pane of panes) await loadPane(pane, url);
+  await Promise.all(panes.map((pane) => loadPane(pane, url)));
   history.replaceState(null, "", `?url=${encodeURIComponent(url)}`);
 }
 
@@ -984,7 +1046,7 @@ $("#custom-device").addEventListener("click", () => {
   dialog.showModal();
 });
 
-// "Devices…" menu: Add device + Custom devices in one entry.
+// "Devices…" menu: Custom devices.
 function closeDevicesMenu() {
   const menu = $("#devices-menu");
   if (menu) menu.hidden = true;

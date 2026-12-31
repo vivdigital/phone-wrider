@@ -289,19 +289,19 @@ if (typeof chrome !== "undefined" && chrome.action) {
     await chrome.tabs.create({ url: sim });
   });
 
-  chrome.runtime.onStartup.addListener(() => { pruneStaleState().then(syncContentScripts); });
-  chrome.runtime.onInstalled.addListener(() => { syncContentScripts(); });
+  chrome.runtime.onStartup.addListener(() => { pruneStaleState().then(() => syncContentScripts()).catch(() => {}); });
+  chrome.runtime.onInstalled.addListener(() => { syncContentScripts().catch(() => {}); });
   // The simulator tab's URL is known once it commits; register before its
   // panes start loading their pages.
   chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     if (changeInfo.url || changeInfo.status === "loading") {
       const simBase = chrome.runtime.getURL("simulator.html");
       if (isSimulatorTabUrl(changeInfo.url || (tab && tab.url), simBase) || tabConfig.has(tabId)) {
-        syncContentScripts();
+        syncContentScripts().catch(() => {});
       }
     }
   });
-  pruneStaleState().then(syncContentScripts);
+  pruneStaleState().then(() => syncContentScripts()).catch(() => {});
 
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     (async () => {
@@ -311,17 +311,23 @@ if (typeof chrome !== "undefined" && chrome.action) {
           const tabId = sender.tab.id;
           tabConfig.set(tabId, msg.cfg);
           await persistTabConfig();
-          await syncContentScripts();
+          let ready = false;
+          try { ready = await syncContentScripts(tabId); } catch (e) { ready = false; }
           // Keep the header rule on the pane that is loading, if any.
           const pending = expectedLoad.get(tabId);
           await applyRules(tabId, msg.cfg, pending ? pending.paneId : undefined);
           if (msg.reinject) await reinjectOverrides(tabId, msg.cfg);
-          sendResponse({ ok: true });
+          sendResponse(ready ? { ok: true } : { ok: false, error: "device scripts could not be registered" });
         } else if (msg.type === "pw-prepare-load" && sender.tab) {
           // Serialized load: point the tab's UA rule at this pane before its
           // document request goes out.
           const tabId = sender.tab.id;
           const cfg = tabConfig.get(tabId);
+          const ready = await syncContentScripts(tabId);
+          if (!ready) {
+            sendResponse({ ok: false, error: "device scripts could not be registered" });
+            return;
+          }
           clearExpectedLoad(tabId);
           const entry = { paneId: msg.paneId, frameId: null, timer: null };
           entry.timer = setTimeout(() => {
@@ -385,22 +391,47 @@ if (typeof chrome !== "undefined" && chrome.action) {
     }
     headerPaneByTab.delete(tabId);
     clearExpectedLoad(tabId);
+    for (const m of [navHeaders, correctedFrames]) {
+      for (const key of [...m.keys()]) if (key.startsWith(tabId + ":")) m.delete(key);
+    }
     await syncContentScripts();
   });
 
   // Top-level pane documents only (direct children of the simulator page).
+  // Remember the User-Agent rule when each request, and each server redirect,
+  // goes out. The active rule can change before the document commits.
+  const rememberNavigationHeaders = (details) => {
+    if (details.frameId === 0 || details.parentFrameId !== 0) return;
+    const cfg = tabConfig.get(details.tabId);
+    if (!cfg) return;
+    const applied = headerPaneByTab.get(details.tabId);
+    navHeaders.set(details.tabId + ":" + details.frameId, {
+      ua: applied ? applied.ua : ((cfg.active && cfg.active.ua) || "")
+    });
+  };
   chrome.webNavigation.onBeforeNavigate.addListener(async (details) => {
     if (details.frameId === 0 || details.parentFrameId !== 0) return;
+    rememberNavigationHeaders(details);
     await ensureHydrated();
     if (!tabConfig.has(details.tabId)) return;
     const pending = expectedLoad.get(details.tabId);
     if (pending && pending.frameId == null) pending.frameId = details.frameId;
   });
 
+  if (chrome.webNavigation.onServerRedirect) {
+    chrome.webNavigation.onServerRedirect.addListener(rememberNavigationHeaders);
+  }
+
   chrome.webNavigation.onCommitted.addListener(async (details) => {
     if (details.frameId === 0) return;
-    await ensureHydrated();
     const tabId = details.tabId;
+    let sent;
+    if (details.parentFrameId === 0) {
+      const key = tabId + ":" + details.frameId;
+      sent = navHeaders.get(key);
+      navHeaders.delete(key);
+    }
+    await ensureHydrated();
     const cfg = tabConfig.get(tabId);
     if (!cfg) return;
     try {
@@ -412,7 +443,7 @@ if (typeof chrome !== "undefined" && chrome.action) {
       });
       const paneId = (res && res[0] && res[0].result) || "";
       if (details.parentFrameId === 0 && /^https?:/.test(details.url || "")) {
-        await correctPaneHeaders(tabId, details, paneId, cfg);
+        await correctPaneHeaders(tabId, details, paneId, cfg, sent);
         chrome.tabs.sendMessage(tabId, {
           type: "pw-navigated",
           url: details.url,
@@ -423,28 +454,25 @@ if (typeof chrome !== "undefined" && chrome.action) {
   });
 
   chrome.webNavigation.onErrorOccurred.addListener((details) => {
+    if (details.frameId !== 0 && details.parentFrameId === 0) {
+      navHeaders.delete(details.tabId + ":" + details.frameId);
+    }
     const pending = expectedLoad.get(details.tabId);
     if (pending && pending.frameId === details.frameId) clearExpectedLoad(details.tabId);
   });
 }
 
-// A pane navigated on its own (link, form, redirect, script). If the tab's
-// UA rule described a different device when that request went out, reload
-// the pane once with its own rule in place so the server returns the HTML
-// for this device. Loads started by the simulator are prepared beforehand
-// and are never reloaded here.
-async function correctPaneHeaders(tabId, details, paneId, cfg) {
+// Reload only if the request that produced this document used a different
+// User-Agent from the pane's own. A redirect or navigation that already
+// landed with the right User-Agent is not reloaded.
+const navHeaders = new Map();
+async function correctPaneHeaders(tabId, details, paneId, cfg, sent) {
   const pane = paneById(cfg, paneId);
   if (!pane) return;
-  const pending = expectedLoad.get(tabId);
-  if (pending && (pending.frameId == null || pending.frameId === details.frameId) &&
-      pending.paneId === paneId) {
-    clearExpectedLoad(tabId);
-    return;
-  }
-  const key = `${tabId}:${details.frameId}`;
+  const key = tabId + ":" + details.frameId;
   const applied = headerPaneByTab.get(tabId);
-  const appliedUa = applied ? applied.ua : ((cfg.active && cfg.active.ua) || "");
+  const appliedUa = sent ? sent.ua
+    : applied ? applied.ua : ((cfg.active && cfg.active.ua) || "");
   if (appliedUa === uaKey(pane)) { correctedFrames.delete(key); return; }
   if (correctedFrames.get(key) === details.url) {
     // Already reloaded once for this URL; do not loop.
@@ -485,17 +513,19 @@ async function reinjectOverrides(tabId, cfg) {
 // instead of being declared statically for every site.
 const CONTENT_SCRIPT_IDS = ["pw-override", "pw-content"];
 let contentScriptSync = Promise.resolve();
-function syncContentScripts() {
-  contentScriptSync = contentScriptSync.then(async () => {
-    if (!chrome.scripting || !chrome.scripting.registerContentScripts) return;
+function syncContentScripts(requesterTabId) {
+  const run = contentScriptSync.then(async () => {
+    if (!chrome.scripting || !chrome.scripting.registerContentScripts) return false;
     await ensureHydrated();
-    let open = false;
-    try {
-      const simBase = chrome.runtime.getURL("simulator.html");
-      const tabs = await chrome.tabs.query({});
-      open = tabs.some((t) => isSimulatorTabUrl(t.url, simBase)) || tabConfig.size > 0;
-    } catch (e) { open = tabConfig.size > 0; }
-    const registered = await chrome.scripting.getRegisteredContentScripts({ ids: CONTENT_SCRIPT_IDS }).catch(() => []);
+    let open = requesterTabId != null;
+    if (!open) {
+      try {
+        const simBase = chrome.runtime.getURL("simulator.html");
+        const tabs = await chrome.tabs.query({});
+        open = tabs.some((t) => isSimulatorTabUrl(t.url, simBase)) || tabConfig.size > 0;
+      } catch (e) { open = tabConfig.size > 0; }
+    }
+    const registered = await chrome.scripting.getRegisteredContentScripts({ ids: CONTENT_SCRIPT_IDS });
     const have = new Set((registered || []).map((s) => s.id));
     if (open) {
       const want = [
@@ -505,11 +535,17 @@ function syncContentScripts() {
           allFrames: true, runAt: "document_start", persistAcrossSessions: true }
       ].filter((s) => !have.has(s.id));
       if (want.length) await chrome.scripting.registerContentScripts(want);
+      const confirmed = await chrome.scripting.getRegisteredContentScripts({ ids: CONTENT_SCRIPT_IDS });
+      const ids = new Set((confirmed || []).map((s) => s.id));
+      return CONTENT_SCRIPT_IDS.every((id) => ids.has(id));
     } else if (have.size) {
       await chrome.scripting.unregisterContentScripts({ ids: [...have] });
     }
-  }).catch(() => {});
-  return contentScriptSync;
+    return true;
+  });
+  // A failed registration must not stop later attempts.
+  contentScriptSync = run.then(() => {}, () => {});
+  return run;
 }
 
 if (typeof module !== "undefined" && module.exports) {

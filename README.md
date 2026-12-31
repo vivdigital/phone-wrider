@@ -3,7 +3,7 @@
 **Version 2.0.0 (December 31, 2026).**
 
 Preview any website on current phones, tablets, watches and laptops, right
-in Chrome. Every device and every export format is free. No account, no
+in Chrome. No account, no
 paywall, and nothing leaves your machine.
 
 Built because the popular phone-simulator extensions lock the up-to-date
@@ -17,7 +17,8 @@ devices and most recording formats behind a Pro plan.
 - **Left folding control panel** — collapses to a slim icon rail; expands to
   compact, sectioned controls (Site, Device, View, Settings) that fit without
   scrolling on typical laptop screens. The URL field has an arrow Load button
-  inside its right end, "Devices…" holds Add device and Custom devices, and
+  inside its right end, "+ Add device" adds another device beside the first,
+  "Devices…" holds Custom devices, and
   Settings (canvas glow, screenshot mode) is folded at the bottom. Panel state
   is remembered
 - **Devices centered on a mid-charcoal canvas** with a subtle glow, so the
@@ -32,7 +33,7 @@ devices and most recording formats behind a Pro plan.
 - **Custom devices** — save and delete your own phone, tablet, watch or
   desktop viewports, pixel ratios and user agents
 - **Up to 4 devices side by side** — one dropdown per device slot in
-  the panel (Devices… → Add device, × to remove slots; the active slot has
+  the panel (+ Add device, × to remove slots; the active slot has
   a subtle outline) — with per-pane JS device emulation for
   accurate responsive comparison
 - Portrait/landscape rotation, fit/50/75/100% zoom, per-device
@@ -65,7 +66,7 @@ devices and most recording formats behind a Pro plan.
 2. Open any site and click the Phone Wrider icon — or open the simulator
    and paste a URL.
 3. Pick a device per slot in the left panel (or collapse it to the
-   icon rail), add up to 4 slots from Devices…, rotate, screenshot or record.
+   icon rail), add up to 4 slots with + Add device, rotate, screenshot or record.
 
 ## Honest limits
 
@@ -87,11 +88,12 @@ devices and most recording formats behind a Pro plan.
   `X-Frame-Options` are removed strictly for `sub_frame` requests inside
   Phone Wrider simulator tabs — never on normal browser tabs.
 - **Side-by-side user agents:** Chrome MV3 DNR scopes request headers per
-  tab, not per frame, so Phone Wrider loads device pages one at a time and
-  switches the User-Agent / Client Hints rule to the device being loaded.
-  When a device navigates on its own (a link, form or redirect) while the
-  rule is set for a different device, that page is reloaded once with the
-  correct rule, which can show a brief double load. JS device APIs
+  tab, not per frame, so Phone Wrider loads devices that share a user agent
+  together, and loads each different user agent one group at a time,
+  switching the User-Agent / Client Hints rule to the group being loaded.
+  When a device navigates on its own (a link, form or redirect) and the
+  server receives a different device's user agent, that page is reloaded
+  once with the correct rule, which can show a brief double load. JS device APIs
   (`navigator.userAgent`, `userAgentData`, `platform`, `screen`,
   `devicePixelRatio`, `maxTouchPoints`) are isolated per pane.
 - **Recording:** uses Chrome's tab-share picker (choose "This tab"). MP4

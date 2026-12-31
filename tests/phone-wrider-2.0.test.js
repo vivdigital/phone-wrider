@@ -20,11 +20,15 @@ describe("Phone Wrider 2.0 panel redesign", () => {
     assert.ok(read("simulator.css").includes(".url-field .url-go"), "arrow button positioned inside the field");
   });
 
-  it("merges Add device and Custom devices into one Devices… menu", () => {
+  it("shows a visible Add device button and keeps Custom devices in the Devices… menu", () => {
     const html = read("simulator.html");
     assert.ok(html.includes('id="devices-menu-btn"') && html.includes(">Devices…</button>"));
     const menu = html.slice(html.indexOf('id="devices-menu"'), html.indexOf('id="add-pane-hint"'));
-    assert.ok(menu.includes('id="add-pane"') && menu.includes('id="custom-device"'));
+    assert.ok(!menu.includes('id="add-pane"') && menu.includes('id="custom-device"'));
+    assert.equal((menu.match(/role="menuitem"/g) || []).length, 1);
+    const actions = html.slice(html.indexOf('class="device-actions"'), html.indexOf('class="devices-menu-wrap"'));
+    assert.ok(actions.includes('id="add-pane"') && actions.includes(">+ Add device</button>"));
+    assert.ok(!actions.includes("hidden"), "Add device is visible");
     assert.ok(!html.includes('id="section-capture"'), "Capture section moved out of the panel");
   });
 
@@ -121,8 +125,10 @@ describe("Phone Wrider 2.0 review fixes", () => {
     assert.equal(desktop, undefined, "desktop pane sends the browser's own UA");
     const js = read("simulator.js");
     assert.ok(js.includes("function loadPane(pane, url)") && js.includes('type: "pw-prepare-load"'));
-    const direct = (js.match(/pane\.iframe\.src = /g) || []).length + (js.match(/p\.iframe\.src = /g) || []).length;
-    assert.equal(direct, 1, "only the serialized loader assigns pane iframe src");
+    const direct = js.match(/(?:iframe|frame)\.src\s*=/g) || [];
+    assert.equal(direct.length, 1, "only the loader assigns pane iframe src");
+    const loader = js.slice(js.indexOf("async function runLoadQueue"), js.indexOf("async function rotatePane"));
+    assert.ok(loader.includes("frame.src = item.url"));
     assert.ok(read("background.js").includes("async function correctPaneHeaders"), "in-pane navigations are corrected to the pane's own UA");
   });
 

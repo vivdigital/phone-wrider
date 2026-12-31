@@ -11,7 +11,7 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- Compact control panel that fits without scrolling on typical laptop screens: Rotate and Zoom share one row, "+ Add device" and "Custom devices…" are combined into one "Devices…" menu, Settings is folded at the bottom, and spacing between sections is tighter. If the panel still overflows on a short screen, it uses a thin 6px dark scrollbar that appears on hover.
+- Compact control panel that fits without scrolling on typical laptop screens: Rotate and Zoom share one row, "+ Add device" stays visible beside a "Devices…" menu that holds Custom devices, Settings is folded at the bottom, and spacing between sections is tighter. If the panel still overflows on a short screen, it uses a thin 6px dark scrollbar that appears on hover.
 - The Go button is now a small crimson arrow button inside the right end of the URL field. Enter still loads the URL.
 - The header above each device shows only the device name plus Back, Forward, Reload and Rotate. The resolution stays in the device dropdown.
 - Screenshot and Record moved into the toolbar above each device. Record is a split button whose menu picks WebM, MP4 or GIF (remembered), replacing the Record format dropdown. "Screenshot includes" moved under Settings.
@@ -22,7 +22,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Back and Forward on a device now move only that device. Each device keeps its own URL history instead of using the tab's shared session history.
-- Side by side, each device now gets the server HTML for its own user agent. Device loads are serialized and the User-Agent / Client Hints rule is switched to the device being loaded; a device that navigates on its own (link, form, redirect) while the rule describes a different device is reloaded once with its own rule.
+- Side by side, each device now gets the server HTML for its own user agent. Devices that share a user agent load in parallel, and different user agents load one group at a time with the User-Agent / Client Hints rule switched to each group. A device that navigates on its own (link, form, redirect) and receives the wrong user agent is reloaded once with its own rule; if the page already landed with the right user agent, it is not reloaded.
+- The simulator waits until its content scripts are registered before loading any device page, so the first page in a new simulator tab gets the device overrides from the start.
 - Rotating a device re-applies the screen overrides, so `screen.width` and `screen.height` match the rotated size.
 - Drag-to-scroll only turns on inside pages framed by Phone Wrider itself, not pages framed by other extensions.
 - Removing a device to the left of the active device no longer makes a different device active.
